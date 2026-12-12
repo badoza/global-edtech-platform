@@ -1,1072 +1,979 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Global EdTech | Smart Campus</title>
-    
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- React & ReactDOM -->
-    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
-    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
-    
-    <!-- Babel to compile JSX -->
-    <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SchoolBox ERP | Live Smart Campus & Transport</title>
 
-    <!-- EmailJS for FREE Email Sending -->
-    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/@emailjs/browser@3/dist/email.min.js"></script>
-    <script type="text/javascript">
-        (function() { emailjs.init("YOUR_EMAILJS_PUBLIC_KEY"); })();
-    </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: { primary: '#4f46e5', secondary: '#1e293b', accent: '#ec4899', background: '#f8fafc' },
-                    fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
-                }
-            }
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: { primary: '#4f46e5', secondary: '#0f172a', accent: '#10b981' },
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
         }
-    </script>
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; overflow-x: hidden; }
-        .glass-card { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); }
-        .fade-in { animation: fadeIn 0.3s ease-in; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-        ::-webkit-scrollbar { width: 6px; height: 6px;}
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-        .toggle-checkbox:checked { right: 0; border-color: #4f46e5; }
-        .toggle-checkbox:checked + .toggle-label { background-color: #4f46e5; }
-        .toggle-checkbox:checked + .toggle-label:before { transform: translateX(100%); }
-    </style>
+      }
+    };
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+    body { font-family: 'Inter', sans-serif; background: #f8fafc; color: #0f172a; overflow-x: hidden; }
+    .fade-in { animation: fadeIn 0.25s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    .leaflet-container { border-radius: 16px; z-index: 10; }
+  </style>
 </head>
 <body>
-    <div id="root"></div>
+  <div id="root"></div>
 
-    <script type="text/babel">
-        const { useState, useEffect } = React;
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
 
-        // --- ICONS ---
-        const Icons = {
-            GraduationCap: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>,
-            BookOpen: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>,
-            Video: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2" ry="2"/></svg>,
-            Calendar: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
-            Bell: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>,
-            User: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
-            LogOut: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>,
-            Trash: () => <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>,
-            Plus: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>,
-            Users: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>,
-            Edit: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>,
-            FileText: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>,
-            ClipboardCheck: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect><polyline points="9 14 11 16 15 11"></polyline></svg>,
-            XCircle: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>,
-            Eye: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>,
-            Menu: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>,
-            Chart: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>,
-            Shield: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>,
-            Toggle: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="5" width="22" height="14" rx="7" ry="7"></rect><circle cx="16" cy="12" r="3"></circle></svg>,
-            Folder: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>,
-            Download: () => <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+    // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW
+    const API_URL = "PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE";
+
+    const EXAMS = ["Unit Test 1", "Unit Test 2", "Unit Test 3", "Half Semester", "Unit Test 4", "Unit Test 5", "Final Semester"];
+
+    async function apiCall(action, payload = {}) {
+      if (!API_URL || API_URL.includes("PASTE_YOUR_APPS_SCRIPT")) {
+        throw new Error("Paste your Google Apps Script Web App URL on Line 34 of index.html.");
+      }
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ action, ...payload })
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || "Request failed");
+      return json;
+    }
+
+    function getYoutubeEmbed(url) {
+      if (!url) return "";
+      try {
+        if (url.includes("youtu.be/")) return "https://www.youtube.com/embed/" + url.split("youtu.be/")[1].split("?")[0];
+        if (url.includes("watch?v=")) return "https://www.youtube.com/embed/" + url.split("watch?v=")[1].split("&")[0];
+        if (url.includes("embed/")) return url;
+      } catch (e) {}
+      return "";
+    }
+
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function makeWaLink(phone, text) {
+      let clean = String(phone || "").replace(/\D/g, "");
+      if (clean.length === 10) clean = "91" + clean;
+      return clean ? `https://wa.me/${clean}?text=${encodeURIComponent(text)}` : "";
+    }
+
+    // --- LIVE BUS MAP (LEAFLET + OPENSTREETMAP) ---
+    const LiveBusMap = ({ lat, lng, busNumber, routeName, userLoc }) => {
+      const boxRef = useRef(null), mapRef = useRef(null), busPin = useRef(null), userPin = useRef(null);
+
+      useEffect(() => {
+        if (!boxRef.current || !window.L) return;
+        const la = Number(lat) || 15.8497, ln = Number(lng) || 74.4977;
+        if (!mapRef.current) {
+          mapRef.current = L.map(boxRef.current).setView([la, ln], 15);
+          L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(mapRef.current);
+          const bIcon = L.divIcon({
+            html: `<div style="background:#4f46e5;color:#fff;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;border:3px solid #fff;box-shadow:0 4px 12px rgba(79,70,229,0.5);">🚌</div>`,
+            className: '', iconSize: [36, 36], iconAnchor: [18, 18]
+          });
+          busPin.current = L.marker([la, ln], { icon: bIcon }).addTo(mapRef.current).bindPopup(`<b>${busNumber}</b><br/>${routeName}`);
+        } else {
+          busPin.current.setLatLng([la, ln]);
+          mapRef.current.panTo([la, ln], { animate: true });
+        }
+        if (userLoc?.lat && userLoc?.lng) {
+          if (!userPin.current) {
+            const uIcon = L.divIcon({
+              html: `<div style="background:#10b981;color:#fff;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;border:2px solid #fff;">📍</div>`,
+              className: '', iconSize: [28, 28], iconAnchor: [14, 14]
+            });
+            userPin.current = L.marker([userLoc.lat, userLoc.lng], { icon: uIcon }).addTo(mapRef.current).bindPopup("Your Stop");
+          } else userPin.current.setLatLng([userLoc.lat, userLoc.lng]);
+        }
+      }, [lat, lng, busNumber, routeName, userLoc]);
+
+      useEffect(() => () => { if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; busPin.current = null; userPin.current = null; } }, []);
+      return <div ref={boxRef} className="w-full h-72 md:h-96 border border-slate-200 shadow-inner" />;
+    };
+
+    const Toast = ({ toast, onClose }) => !toast ? null : (
+      <div className="fixed bottom-4 right-4 z-[100] max-w-sm w-[92vw] bg-slate-900 text-white p-4 rounded-2xl shadow-2xl border-l-4 border-emerald-400 fade-in">
+        <div className="flex justify-between items-start gap-2">
+          <div className="text-sm font-bold text-emerald-400">{toast.title}</div>
+          <button onClick={onClose} className="text-slate-400 hover:text-white text-xs font-bold">✕</button>
+        </div>
+        <p className="text-xs text-slate-200 mt-1 whitespace-pre-wrap">{toast.message}</p>
+        {toast.waLink && (
+          <a href={toast.waLink} target="_blank" rel="noreferrer" className="mt-3 inline-block bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold px-3 py-2 rounded-lg">
+            Send via School WhatsApp →
+          </a>
+        )}
+      </div>
+    );
+
+    const LandingPage = ({ onStart, settings }) => (
+      <div className="min-h-screen bg-white flex flex-col">
+        <nav className="px-5 md:px-10 py-4 border-b flex justify-between items-center sticky top-0 bg-white/95 backdrop-blur z-40">
+          <div className="flex items-center gap-2 text-primary font-black text-xl"><span>🎓</span><span>{settings.schoolName || "Apex Global Academy"}</span></div>
+          <button onClick={onStart} className="bg-secondary text-white px-5 py-2.5 rounded-full text-sm font-bold hover:bg-primary transition">Campus Login</button>
+        </nav>
+        <main className="flex-1 flex flex-col justify-center items-center text-center px-5 py-16 md:py-24 bg-gradient-to-b from-indigo-50/70 to-white">
+          <span className="px-4 py-1.5 rounded-full bg-indigo-100 text-primary text-xs font-bold uppercase mb-6">SchoolBox SaaS • Live Google Sheets Sync</span>
+          <h1 className="text-4xl md:text-6xl font-black text-secondary max-w-4xl leading-tight">{settings.schoolTagline || "Smart Campus & Safe Transport Ecosystem"}</h1>
+          <p className="text-slate-500 max-w-2xl mt-5 text-base md:text-lg">{settings.schoolAbout || "Exam reports, automated parent alerts, attendance, study materials, and live GPS bus tracking."}</p>
+          <button onClick={onStart} className="mt-8 bg-primary text-white px-8 py-4 rounded-2xl font-bold shadow-lg hover:bg-indigo-700 transition">Open Campus Portal</button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 max-w-6xl w-full mt-14 text-left">
+            {[
+              ["Multi-Exam Reports", "Unit Tests 1–5, Half & Final Semester scores with auto parent alerts."],
+              ["Attendance + Leaves", "Instant absence alerts; auto-excuses approved student leave dates."],
+              ["Live GPS Bus Map", "Driver mobile GPS, live ETA to stop, and student boarding alerts."],
+              ["Gmail OTP & Password", "FitSphere-style dual login synced directly to Google Sheets."]
+            ].map(([t, d], i) => (
+              <div key={i} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm"><h3 className="font-bold text-secondary mb-1">{t}</h3><p className="text-xs text-slate-500">{d}</p></div>
+            ))}
+          </div>
+        </main>
+      </div>
+    );
+
+    const LoginPage = ({ onLoggedIn, onBack, schoolName }) => {
+      const [mode, setMode] = useState("password");
+      const [email, setEmail] = useState("");
+      const [password, setPassword] = useState("");
+      const [otp, setOtp] = useState("");
+      const [otpSent, setOtpSent] = useState(false);
+      const [loading, setLoading] = useState(false);
+      const [error, setError] = useState("");
+      const [info, setInfo] = useState("");
+
+      const loginPwd = async (e) => {
+        e.preventDefault(); setLoading(true); setError("");
+        try { onLoggedIn((await apiCall("loginPassword", { email, password })).user); }
+        catch (err) { setError(err.message); } finally { setLoading(false); }
+      };
+      const reqOtp = async (e) => {
+        e.preventDefault(); setLoading(true); setError(""); setInfo("");
+        try { setInfo((await apiCall("requestOtp", { email })).message); setOtpSent(true); }
+        catch (err) { setError(err.message); } finally { setLoading(false); }
+      };
+      const verOtp = async (e) => {
+        e.preventDefault(); setLoading(true); setError("");
+        try { onLoggedIn((await apiCall("verifyOtp", { email, otp })).user); }
+        catch (err) { setError(err.message); } finally { setLoading(false); }
+      };
+
+      return (
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border p-7 relative overflow-hidden fade-in">
+            <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-primary to-emerald-500"></div>
+            <button onClick={onBack} className="text-xs font-bold text-slate-400 hover:text-primary mb-4">← Back</button>
+            <div className="text-primary font-black text-xl mb-1">🎓 {schoolName || "SchoolBox ERP"}</div>
+            <p className="text-xs text-slate-500 mb-5">Sign in as Super Admin, Principal, Teacher, Student, or Bus Driver.</p>
+
+            <div className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-5 text-xs font-bold">
+              <button onClick={() => { setMode("password"); setError(""); }} className={`py-2.5 rounded-lg ${mode === "password" ? "bg-white text-primary shadow-sm" : "text-slate-500"}`}>Email & Password</button>
+              <button onClick={() => { setMode("otp"); setError(""); }} className={`py-2.5 rounded-lg ${mode === "otp" ? "bg-white text-primary shadow-sm" : "text-slate-500"}`}>Gmail OTP Login</button>
+            </div>
+
+            {error && <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs font-semibold">{error}</div>}
+            {info && <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">{info}</div>}
+
+            {mode === "password" ? (
+              <form onSubmit={loginPwd} className="space-y-4">
+                <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="Registered Email" className="w-full px-4 py-3 rounded-xl border text-sm outline-none focus:border-primary" />
+                <input type="password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="Password" className="w-full px-4 py-3 rounded-xl border text-sm outline-none focus:border-primary" />
+                <button type="submit" disabled={loading} className="w-full bg-primary text-white py-3.5 rounded-xl font-bold text-sm hover:bg-indigo-700 disabled:opacity-50">{loading ? "Signing in..." : "Sign In"}</button>
+              </form>
+            ) : !otpSent ? (
+              <form onSubmit={reqOtp} className="space-y-4">
+                <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="Registered Gmail / Email" className="w-full px-4 py-3 rounded-xl border text-sm outline-none focus:border-primary" />
+                <button type="submit" disabled={loading} className="w-full bg-secondary text-white py-3.5 rounded-xl font-bold text-sm hover:bg-slate-800 disabled:opacity-50">{loading ? "Sending OTP..." : "Send 6-Digit Email OTP"}</button>
+              </form>
+            ) : (
+              <form onSubmit={verOtp} className="space-y-4">
+                <input type="text" maxLength="6" required value={otp} onChange={e => setOtp(e.target.value.replace(/\D/g, ""))} placeholder="123456" className="w-full px-4 py-3 rounded-xl border text-center text-2xl tracking-[0.4em] font-black outline-none focus:border-primary" />
+                <button type="submit" disabled={loading} className="w-full bg-emerald-600 text-white py-3.5 rounded-xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50">{loading ? "Verifying..." : "Verify & Login"}</button>
+                <button type="button" onClick={() => setOtpSent(false)} className="w-full text-xs text-slate-500 font-semibold">Change Email / Resend</button>
+              </form>
+            )}
+          </div>
+        </div>
+      );
+    };
+
+    const App = () => {
+      const [view, setView] = useState("landing");
+      const [user, setUser] = useState(null);
+      const [activeTab, setActiveTab] = useState("home");
+      const [db, setDb] = useState({
+        settings: { schoolName: "Apex Global Academy", enableBusTracking: "true", enableVideos: "true", enableMaterials: "true", enableLeaves: "true", enableNotices: "true" },
+        classes: ["1st Standard", "10th Standard"], users: [], marks: [], attendance: [], leaves: [], timetable: [], notices: [], videos: [], materials: [], buses: [], logs: []
+      });
+      const [syncing, setSyncing] = useState(false);
+      const [toast, setToast] = useState(null);
+      const [menuOpen, setMenuOpen] = useState(false);
+
+      const showToast = (title, message, waLink = "") => setToast({ title, message, waLink });
+      const flagOn = (k) => String(db.settings[k]) === "true";
+
+      const syncData = async (silent = false) => {
+        if (!silent) setSyncing(true);
+        try {
+          const res = await apiCall("getBootstrap");
+          setDb(res.data);
+          const saved = localStorage.getItem("schoolbox_user_v10");
+          if (saved) {
+            const fresh = res.data.users.find(u => u.email === JSON.parse(saved).email);
+            if (fresh && fresh.status !== "blocked") setUser(fresh);
+          }
+        } catch (err) { if (!silent) showToast("Sync Notice", err.message); }
+        finally { if (!silent) setSyncing(false); }
+      };
+
+      useEffect(() => {
+        const saved = localStorage.getItem("schoolbox_user_v10");
+        if (saved) { setUser(JSON.parse(saved)); setView("dashboard"); }
+        if (!API_URL.includes("PASTE_YOUR_APPS_SCRIPT")) syncData(true);
+      }, []);
+
+      const handleLoggedIn = async (u) => {
+        setUser(u); localStorage.setItem("schoolbox_user_v10", JSON.stringify(u));
+        setActiveTab("home"); setView("dashboard"); await syncData();
+      };
+      const handleLogout = () => { localStorage.removeItem("schoolbox_user_v10"); setUser(null); setView("landing"); };
+
+      // --- LIVE BUS TRACKING VIEW ---
+      const BusTrackingView = () => {
+        const buses = db.buses || [];
+        const defBus = (user.assignedBus && buses.find(b => b.BusID === user.assignedBus)) ? user.assignedBus : (buses[0]?.BusID || "");
+        const [selId, setSelId] = useState(defBus);
+        const [userLoc, setUserLoc] = useState(null);
+        const [eta, setEta] = useState("");
+
+        useEffect(() => { const t = setInterval(() => syncData(true), 10000); return () => clearInterval(t); }, []);
+        const bus = buses.find(b => b.BusID === selId) || buses[0];
+        if (!bus) return <div className="bg-white p-8 rounded-2xl border text-center text-slate-400">No bus routes configured yet.</div>;
+
+        const checkEta = () => {
+          if (!navigator.geolocation) return showToast("GPS Error", "Geolocation not supported.");
+          navigator.geolocation.getCurrentPosition(pos => {
+            const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+            setUserLoc(loc);
+            const km = haversineKm(Number(bus.Lat), Number(bus.Lng), loc.lat, loc.lng);
+            const mins = Math.max(1, Math.round((km / Math.max(Number(bus.Speed) || 25, 20)) * 60));
+            setEta(`${km.toFixed(1)} km away • Approx. ${mins} min ETA`);
+          }, () => showToast("Location Denied", "Allow location permission to check ETA."));
         };
 
-        const EXAMS = ["Unit Test 1", "Unit Test 2", "Unit Test 3", "Half Semester", "Unit Test 4", "Unit Test 5", "Final Semester"];
-        const todayStr = new Date().toISOString().split('T')[0];
+        const isLive = bus.ActiveStatus === "LIVE";
+        return (
+          <div className="space-y-5 fade-in">
+            <div className="bg-white p-5 rounded-2xl border shadow-sm flex flex-col md:flex-row justify-between md:items-center gap-4">
+              <div>
+                <span className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase ${isLive ? "bg-emerald-100 text-emerald-700 animate-pulse" : bus.ActiveStatus === "COMPLETED" ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-600"}`}>
+                  {isLive ? "● LIVE ON ROUTE" : bus.ActiveStatus === "COMPLETED" ? "✓ REACHED CAMPUS" : "IDLE / SCHEDULED"}
+                </span>
+                <h2 className="text-xl font-black text-secondary mt-1.5">{bus.BusNumber} — {bus.RouteName}</h2>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <select value={bus.BusID} onChange={e => setSelId(e.target.value)} className="px-3 py-2 rounded-xl border text-sm font-bold text-primary bg-slate-50">
+                  {buses.map(b => <option key={b.BusID} value={b.BusID}>{b.BusNumber} ({b.BusID})</option>)}
+                </select>
+                <button onClick={checkEta} className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold">Check ETA to My Stop</button>
+              </div>
+            </div>
 
-        // --- DATABASE v8 (With Materials Module) ---
-        const DEFAULT_DATA = {
-            name: "Apex Global Academy",
-            about: "A premier institution dedicated to academic excellence, holistic development, and modern learning methodologies since 1995.",
-            stats: { students: "2,500+", teachers: "150+", programs: "40+" },
-            classes: ["1st Standard", "2nd Standard", "9th Standard", "10th Standard"],
-            settings: { enableVideos: true, enableLeaves: true, enableNotices: true, enableMaterials: true },
-            users: {
-                "admin@school.com": { email: "admin@school.com", name: "Principal Carter", role: "admin", status: "active" },
-                "teacher10@school.com": { email: "teacher10@school.com", name: "Mrs. Smith", role: "teacher", isClassTeacher: true, classAssigned: "10th Standard", status: "active" },
-                "subteacher@school.com": { email: "subteacher@school.com", name: "Mr. Roberts", role: "teacher", isClassTeacher: false, classAssigned: "10th Standard", status: "active" },
-                "student10@school.com": { email: "student10@school.com", name: "John Student", role: "student", grade: "10th Standard", attendance: 92, parentName: "Robert Student", parentPhone: "+1-555-0102", parentEmail: "robert@family.com", status: "active", marks: { "Unit Test 1": { Math: 85, Science: 90 }, "Unit Test 2": { Math: 88, Science: 92 } } },
-                "student1@school.com": { email: "student1@school.com", name: "Little Timmy", role: "student", grade: "1st Standard", attendance: 98, parentName: "Sarah Parent", parentPhone: "+1-555-0100", parentEmail: "sarah@family.com", status: "active", marks: { "Unit Test 1": { Math: 95, Art: 99 } } }
+            {eta && <div className="bg-indigo-600 text-white p-4 rounded-2xl font-bold text-sm flex justify-between"><span>📍 {eta}</span><span>Speed: {bus.Speed || 0} km/h</span></div>}
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div className="lg:col-span-2 bg-white p-4 rounded-2xl border shadow-sm">
+                <LiveBusMap lat={bus.Lat} lng={bus.Lng} busNumber={bus.BusNumber} routeName={bus.RouteName} userLoc={userLoc} />
+                <div className="mt-3 flex justify-between text-xs text-slate-500">
+                  <span>GPS: {Number(bus.Lat).toFixed(5)}, {Number(bus.Lng).toFixed(5)}</span>
+                  <span>Last Ping: {bus.LastUpdated ? new Date(bus.LastUpdated).toLocaleTimeString() : "Waiting"}</span>
+                </div>
+              </div>
+              <div className="bg-white p-5 rounded-2xl border shadow-sm space-y-4">
+                <div>
+                  <p className="text-[11px] font-bold uppercase text-slate-400">Assigned Driver</p>
+                  <p className="text-lg font-black">{bus.DriverName}</p>
+                  <p className="text-xs text-slate-500">{bus.DriverPhone}</p>
+                  {bus.DriverPhone && <a href={`tel:${bus.DriverPhone}`} className="mt-3 w-full block text-center bg-emerald-600 text-white py-2.5 rounded-xl text-xs font-bold">📞 Call Driver</a>}
+                </div>
+                <div className="border-t pt-4">
+                  <p className="text-[11px] font-bold uppercase text-slate-400 mb-2">Stops & Timings</p>
+                  <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">{bus.Stops}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      };
+
+      // --- DRIVER CONSOLE (MANDATORY GPS + BOARDING ALERTS) ---
+      const DriverConsole = () => {
+        const myBus = db.buses.find(b => String(b.DriverEmail).toLowerCase() === user.email || b.BusID === user.assignedBus) || db.buses[0];
+        const routeStudents = db.users.filter(u => u.role === "student" && myBus && u.assignedBus === myBus.BusID);
+        const [tracking, setTracking] = useState(myBus?.ActiveStatus === "LIVE");
+        const [gps, setGps] = useState({ lat: myBus?.Lat || 0, lng: myBus?.Lng || 0, speed: 0, acc: 0 });
+        const [err, setErr] = useState("");
+        const watchRef = useRef(null), wakeRef = useRef(null), lastPush = useRef(0);
+
+        const pushGps = async (st, lat, lng, spd) => { try { await apiCall("updateBusGps", { busId: myBus.BusID, activeStatus: st, lat, lng, speed: spd, driverName: user.name }); } catch (e) {} };
+
+        const startRoute = async () => {
+          setErr("");
+          if (!navigator.geolocation) return setErr("GPS unavailable on this device. Location is mandatory.");
+          try { if ("wakeLock" in navigator) wakeRef.current = await navigator.wakeLock.request("screen"); } catch (e) {}
+          watchRef.current = navigator.geolocation.watchPosition(
+            async (pos) => {
+              const la = pos.coords.latitude, ln = pos.coords.longitude, spd = pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : 0;
+              setGps({ lat: la, lng: ln, speed: spd, acc: Math.round(pos.coords.accuracy) });
+              if (!tracking || Date.now() - lastPush.current >= 8000) { lastPush.current = Date.now(); setTracking(true); await pushGps("LIVE", la, ln, spd); }
             },
-            timetable: [
-                { id: 1, grade: "10th Standard", time: "09:00 AM", subject: "Advanced Math", teacher: "Mrs. Smith" },
-                { id: 2, grade: "10th Standard", time: "10:30 AM", subject: "Physics", teacher: "Mr. Roberts" }
-            ],
-            notices: [
-                { id: 1, date: "Today", title: "Welcome to the New Semester", content: "We are thrilled to welcome you back.", type: "Info", targetClass: "All", targetUser: null }
-            ],
-            videos: [
-                { id: 1, title: "Calculus Fundamentals", teacher: "Mrs. Smith", subject: "Math", targetClass: "10th Standard", url: "https://www.youtube.com/embed/p_o4aY7vkXg" }
-            ],
-            leaves: [
-                { id: 1, studentEmail: "student10@school.com", studentName: "John Student", grade: "10th Standard", date: todayStr, reason: "Family event.", status: "Pending", note: "" }
-            ],
-            materials: [
-                { id: 1, title: "Chapter 1: Algebra Notes", subject: "Math", targetClass: "10th Standard", teacher: "Mrs. Smith", date: todayStr, type: "PDF Document", url: "#" }
-            ]
+            () => { setErr("MANDATORY: Enable Phone Location / GPS and allow browser permission to start route."); setTracking(false); },
+            { enableHighAccuracy: true, maximumAge: 4000, timeout: 15000 }
+          );
+          showToast("Route Live", "GPS broadcasting active. Keep this screen open until reaching campus.");
         };
 
-        const loadDB = () => {
-            const saved = localStorage.getItem('EdTechData_v8');
-            if (saved) return JSON.parse(saved);
-            localStorage.setItem('EdTechData_v8', JSON.stringify(DEFAULT_DATA));
-            return DEFAULT_DATA;
-        };
-        const saveDB = (newData) => localStorage.setItem('EdTechData_v8', JSON.stringify(newData));
-
-        const getYoutubeEmbedUrl = (url) => {
-            if (!url) return ''; let videoId = '';
-            try {
-                if (url.includes('youtu.be/')) videoId = url.split('youtu.be/')[1].split('?')[0];
-                else if (url.includes('watch?v=')) videoId = url.split('watch?v=')[1].split('&')[0];
-                else if (url.includes('embed/')) return url;
-            } catch (e) { return null; }
-            return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
+        const endRoute = async () => {
+          if (watchRef.current !== null) { navigator.geolocation.clearWatch(watchRef.current); watchRef.current = null; }
+          if (wakeRef.current) { try { await wakeRef.current.release(); } catch (e) {} }
+          setTracking(false); await pushGps("COMPLETED", gps.lat, gps.lng, 0); await syncData(true);
+          showToast("Trip Completed", "Route completion logged in Google Sheets.");
         };
 
-        const calculatePercentage = (examMarks) => {
-            if (!examMarks) return 0; const subjects = Object.values(examMarks);
-            if (subjects.length === 0) return 0;
-            const total = subjects.reduce((sum, mark) => sum + parseInt(mark || 0), 0);
-            return (total / (subjects.length * 100)) * 100;
+        const markBoard = async (st, ev) => {
+          try {
+            const res = await apiCall("logBoarding", { studentEmail: st.email, eventType: ev, busNumber: myBus.BusNumber, driverName: user.name });
+            showToast(ev, `${st.name} — ${res.status}`, res.waLink);
+          } catch (e) { showToast("Error", e.message); }
         };
 
-        const Toast = ({ message, onClose }) => (
-            <div className="fixed bottom-4 right-4 md:bottom-8 md:right-8 bg-gray-900 text-white p-4 rounded-xl shadow-2xl z-[100] flex items-start space-x-3 fade-in max-w-sm md:max-w-md border-l-4 border-green-400">
-                <div className="mt-0.5 text-green-400"><Icons.Bell /></div>
-                <div className="flex-1"><h4 className="font-bold text-sm mb-1">System Action</h4><p className="text-xs text-gray-300 whitespace-pre-wrap">{message}</p></div>
-                <button onClick={onClose} className="text-gray-400 hover:text-white"><Icons.XCircle /></button>
+        useEffect(() => () => { if (watchRef.current !== null) navigator.geolocation.clearWatch(watchRef.current); }, []);
+        if (!myBus) return <div className="bg-white p-6 rounded-2xl border">No bus assigned to your driver account.</div>;
+
+        return (
+          <div className="space-y-5 max-w-2xl mx-auto fade-in">
+            <div className="bg-secondary text-white p-6 rounded-3xl shadow-xl">
+              <div className="flex justify-between items-start">
+                <div><span className="text-[11px] uppercase font-bold text-indigo-300">Driver Console</span><h2 className="text-2xl font-black mt-1">{myBus.BusNumber}</h2><p className="text-sm text-slate-300">{myBus.RouteName}</p></div>
+                <span className={`px-3 py-1 rounded-full text-xs font-extrabold ${tracking ? "bg-emerald-500 animate-pulse" : "bg-slate-700"}`}>{tracking ? "GPS LIVE" : "STOPPED"}</span>
+              </div>
+              {err && <div className="mt-4 p-3 rounded-xl bg-red-500/20 border border-red-400 text-red-100 text-xs font-bold">{err}</div>}
+              <div className="grid grid-cols-3 gap-3 mt-5 text-center">
+                <div className="bg-white/10 p-3 rounded-xl"><p className="text-[10px] text-slate-300">SPEED</p><p className="text-lg font-black">{gps.speed} km/h</p></div>
+                <div className="bg-white/10 p-3 rounded-xl"><p className="text-[10px] text-slate-300">ACCURACY</p><p className="text-lg font-black">{gps.acc} m</p></div>
+                <div className="bg-white/10 p-3 rounded-xl"><p className="text-[10px] text-slate-300">STUDENTS</p><p className="text-lg font-black">{routeStudents.length}</p></div>
+              </div>
+              <div className="mt-6">
+                {!tracking
+                  ? <button onClick={startRoute} className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 font-black">▶ START ROUTE & SHARE LIVE GPS</button>
+                  : <button onClick={endRoute} className="w-full py-4 rounded-2xl bg-red-500 hover:bg-red-600 font-black">■ END TRIP (REACHED SCHOOL)</button>}
+              </div>
             </div>
-        );
 
-        // --- COMPONENTS ---
-
-        const LandingPage = ({ onNavigate, db }) => (
-            <div className="min-h-screen flex flex-col bg-white">
-                <nav className="bg-white px-4 md:px-8 py-4 flex justify-between items-center shadow-sm sticky top-0 z-50">
-                    <div className="flex items-center space-x-2 text-primary font-bold text-xl md:text-2xl"><Icons.GraduationCap /><span>{db.name}</span></div>
-                    <button onClick={() => onNavigate('login')} className="bg-primary text-white px-5 md:px-6 py-2 md:py-2.5 rounded-full text-sm md:text-base font-medium hover:bg-indigo-700 shadow transition">Login Portal</button>
-                </nav>
-
-                <main className="flex-1">
-                    <div className="px-4 py-16 md:py-24 bg-gradient-to-br from-indigo-50 to-white text-center">
-                        <span className="bg-indigo-100 text-primary px-4 py-1 rounded-full text-xs md:text-sm font-bold tracking-wide mb-6 inline-block">Enterprise EdTech Platform</span>
-                        <h1 className="text-4xl md:text-6xl lg:text-7xl font-extrabold text-secondary mb-6 leading-tight max-w-5xl mx-auto">
-                            Empowering the <br className="hidden md:block"/><span className="text-primary">Leaders of Tomorrow.</span>
-                        </h1>
-                        <p className="text-base md:text-xl text-gray-500 mb-10 max-w-3xl mx-auto px-4">{db.about}</p>
-                        <button onClick={() => onNavigate('login')} className="bg-secondary text-white px-8 md:px-10 py-3.5 md:py-4 rounded-full font-bold hover:bg-gray-900 shadow-xl transition transform hover:-translate-y-1 w-full md:w-auto">
-                            Access Digital Campus
-                        </button>
-                    </div>
-
-                    <div className="max-w-6xl mx-auto px-4 py-16">
-                        <div className="bg-white p-6 md:p-10 rounded-3xl shadow-xl border border-gray-100 text-left w-full relative overflow-hidden">
-                            <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-bl-full -z-10"></div>
-                            <h3 className="text-2xl font-bold mb-6 flex items-center"><Icons.Shield /><span className="ml-2">ERP Role Demonstrations</span></h3>
-                            <p className="text-gray-500 mb-8 max-w-2xl">Log in with the emails below (use any password) to see how the system dynamically adjusts permissions and data access based on user roles.</p>
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 text-sm">
-                                <div className="bg-purple-50 p-5 rounded-2xl border border-purple-100"><p className="font-bold text-purple-800 mb-1 flex items-center">👨‍💼 Principal / Admin</p><p className="font-mono text-purple-600 mb-2">admin@school.com</p><p className="text-xs text-purple-700">Full dashboard stats, deep dive filters, manage teachers, app settings.</p></div>
-                                <div className="bg-blue-50 p-5 rounded-2xl border border-blue-100"><p className="font-bold text-blue-800 mb-1 flex items-center">👩‍🏫 Class Teacher (10th)</p><p className="font-mono text-blue-600 mb-2">teacher10@school.com</p><p className="text-xs text-blue-700">Manage timetable, study materials, add students, grade exams.</p></div>
-                                <div className="bg-cyan-50 p-5 rounded-2xl border border-cyan-100"><p className="font-bold text-cyan-800 mb-1 flex items-center">👨‍🏫 Subject Teacher</p><p className="font-mono text-cyan-600 mb-2">subteacher@school.com</p><p className="text-xs text-cyan-700">Restricted view: Only attendance tracking and exam grading.</p></div>
-                                <div className="bg-green-50 p-5 rounded-2xl border border-green-100"><p className="font-bold text-green-800 mb-1 flex items-center">🎓 Student (10th)</p><p className="font-mono text-green-600 mb-2">student10@school.com</p><p className="text-xs text-green-700">Track multi-exam performance, apply for leaves, download study materials.</p></div>
-                            </div>
-                        </div>
-                    </div>
-                </main>
-            </div>
-        );
-
-        const LoginPage = ({ onLogin, db }) => {
-            const [email, setEmail] = useState(''); const [password, setPassword] = useState(''); const [error, setError] = useState(''); const [loading, setLoading] = useState(false);
-            const handleLogin = (e) => {
-                e.preventDefault(); setLoading(true); setError('');
-                setTimeout(() => {
-                    const userAccount = db.users[email.toLowerCase()];
-                    if (userAccount) {
-                        if(userAccount.status === 'blocked') setError("This account has been blocked by Administration.");
-                        else onLogin(userAccount);
-                    } else setError(`Account not found. Please check demo emails.`);
-                    setLoading(false);
-                }, 600);
-            };
-            return (
-                <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4 fade-in">
-                    <div className="glass-card w-full max-w-md p-6 md:p-8 rounded-3xl relative overflow-hidden bg-white shadow-xl">
-                        <div className="absolute top-0 left-0 w-full h-2 bg-primary"></div>
-                        <div className="flex justify-center mb-6 text-primary cursor-pointer" onClick={() => window.location.reload()}><Icons.GraduationCap /></div>
-                        <h2 className="text-2xl font-bold text-center text-secondary mb-2">System Login</h2>
-                        <p className="text-center text-gray-500 mb-8 text-sm">Enter portal credentials.</p>
-                        {error && <div className="mb-6 p-4 bg-red-50 text-red-600 text-sm rounded-xl border border-red-100 text-center font-medium">{error}</div>}
-                        <form onSubmit={handleLogin} className="space-y-5">
-                            <div><label className="block text-sm font-medium text-gray-700 mb-1">Email</label><input type="email" className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition text-sm" placeholder="admin@school.com" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-                            <div><label className="block text-sm font-medium text-gray-700 mb-1">Password</label><input type="password" className="w-full px-4 py-3 rounded-xl border border-gray-200 focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition text-sm" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required /></div>
-                            <button type="submit" disabled={loading} className={`w-full bg-primary text-white py-3.5 rounded-xl font-bold transition shadow-md ${loading ? 'opacity-50 cursor-not-allowed' : 'hover:bg-indigo-700'}`}>{loading ? 'Authenticating...' : 'Sign In'}</button>
-                        </form>
-                    </div>
+            <div className="bg-white p-5 rounded-2xl border shadow-sm space-y-3">
+              <h3 className="font-bold text-secondary">Student Boarding & Drop Safety Alerts</h3>
+              {routeStudents.length === 0 && <p className="text-xs text-slate-400">No students assigned to {myBus.BusID}.</p>}
+              {routeStudents.map(st => (
+                <div key={st.email} className="p-3.5 rounded-xl bg-slate-50 border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div><p className="font-bold text-sm">{st.name}</p><p className="text-xs text-slate-500">{st.grade} • Parent: {st.parentPhone}</p></div>
+                  <div className="flex gap-2">
+                    <button onClick={() => markBoard(st, "Boarded Bus")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">✓ Boarded</button>
+                    <button onClick={() => markBoard(st, "Dropped Safely")} className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold">🏠 Dropped</button>
+                  </div>
                 </div>
-            );
+              ))}
+            </div>
+          </div>
+        );
+      };
+
+      // --- STUDENT PORTAL ---
+      const StudentDashboard = () => {
+        const [exam, setExam] = useState(EXAMS[0]);
+        const mRow = db.marks.find(m => m.StudentEmail === user.email && m.Exam === exam);
+        const myTT = db.timetable.filter(t => t.Class === user.grade);
+        const myNotices = db.notices.filter(n => (n.TargetClass === "All" || n.TargetClass === user.grade) && (!n.TargetUser || n.TargetUser === user.email));
+
+        return (
+          <div className="space-y-6 fade-in">
+            {myNotices.filter(n => n.TargetUser === user.email).map(a => (
+              <div key={a.ID} className="p-4 rounded-2xl bg-red-50 border-l-4 border-red-500"><p className="text-xs font-black text-red-700 uppercase">Direct Principal Alert</p><p className="text-sm font-bold text-red-900 mt-1">{a.Content}</p></div>
+            ))}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div className="bg-white p-6 rounded-2xl border shadow-sm">
+                <p className="text-xs font-bold uppercase text-slate-400">Attendance</p>
+                <p className="text-5xl font-black text-emerald-600 my-2">{user.attendance}%</p>
+                <div className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden"><div className="bg-emerald-500 h-full" style={{ width: `${user.attendance}%` }}></div></div>
+              </div>
+              <div className="lg:col-span-2 bg-white p-6 rounded-2xl border shadow-sm">
+                <div className="flex flex-wrap justify-between items-center gap-2 mb-4">
+                  <p className="text-xs font-bold uppercase text-slate-400">Exam Report Card</p>
+                  <div className="flex items-center gap-2">
+                    <select value={exam} onChange={e => setExam(e.target.value)} className="text-xs font-bold border rounded-lg px-3 py-1.5 bg-slate-50 text-primary">{EXAMS.map(x => <option key={x} value={x}>{x}</option>)}</select>
+                    {mRow && <span className="px-3 py-1 rounded-lg bg-indigo-100 text-primary font-black text-sm">{mRow.Percentage}%</span>}
+                  </div>
+                </div>
+                {mRow ? (
+                  <>
+                    <div className="flex gap-3 overflow-x-auto pb-2">
+                      {Object.entries(mRow.MarksObj || {}).map(([sub, sc]) => (
+                        <div key={sub} className="min-w-[90px] bg-slate-50 border rounded-xl p-3 text-center"><p className="text-[10px] font-bold uppercase text-slate-400">{sub}</p><p className={`text-xl font-black mt-1 ${Number(sc) < 35 ? "text-red-500" : "text-secondary"}`}>{sc}</p></div>
+                      ))}
+                    </div>
+                    {mRow.TeacherNote && <div className="mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs"><b>Remark:</b> {mRow.TeacherNote}</div>}
+                  </>
+                ) : <p className="text-xs text-slate-400 italic py-4">No marks uploaded for {exam} yet.</p>}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="bg-white p-6 rounded-2xl border shadow-sm space-y-2.5">
+                <h3 className="font-bold text-secondary mb-2">Class Schedule ({user.grade})</h3>
+                {myTT.length === 0 && <p className="text-xs text-slate-400">No timetable set.</p>}
+                {myTT.map(t => <div key={t.ID} className="p-3 rounded-xl bg-slate-50 border flex justify-between items-center"><div><p className="font-bold text-sm">{t.Subject}</p><p className="text-xs text-slate-500">{t.Teacher}</p></div><span className="text-xs font-extrabold text-primary bg-indigo-50 px-3 py-1 rounded-lg">{t.Time}</span></div>)}
+              </div>
+              {flagOn("enableNotices") && (
+                <div className="bg-white p-6 rounded-2xl border shadow-sm max-h-[440px] overflow-y-auto space-y-3">
+                  <h3 className="font-bold text-secondary">VarthaBox Campus Feed</h3>
+                  {myNotices.map(n => (
+                    <div key={n.ID} className="p-4 rounded-xl bg-slate-50 border">
+                      <div className="flex justify-between items-center mb-1"><span className={`text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${n.Type === "Urgent" ? "bg-red-100 text-red-700" : "bg-indigo-100 text-primary"}`}>{n.Type}</span><span className="text-[11px] text-slate-400">{String(n.Date).slice(0, 10)}</span></div>
+                      <h4 className="font-bold text-sm">{n.Title}</h4>
+                      <p className="text-xs text-slate-600 mt-1 whitespace-pre-wrap">{n.Content}</p>
+                      {n.ImageURL && <img src={n.ImageURL} alt="" className="mt-3 rounded-xl w-full h-40 object-cover" />}
+                      <a href={`https://wa.me/?text=${encodeURIComponent("📢 " + n.Title + "\n" + n.Content)}`} target="_blank" rel="noreferrer" className="mt-2 inline-block text-[11px] font-bold text-emerald-700 hover:underline">Share on WhatsApp →</a>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      };
+
+      const StudentExtra = ({ tab }) => {
+        const [date, setDate] = useState(""), [reason, setReason] = useState("");
+        if (tab === "materials") {
+          const items = db.materials.filter(m => m.Class === user.grade);
+          return <div className="bg-white p-6 rounded-2xl border shadow-sm space-y-4 fade-in"><h3 className="font-bold">Study Materials ({user.grade})</h3>{items.length === 0 ? <p className="text-xs text-slate-400">No materials uploaded yet.</p> : <div className="grid grid-cols-1 md:grid-cols-3 gap-4">{items.map(m => <a key={m.ID} href={m.URL} target="_blank" rel="noreferrer" className="p-4 rounded-xl bg-slate-50 border hover:border-primary flex justify-between items-center"><div><p className="font-bold text-sm">{m.Title}</p><p className="text-xs text-slate-500">{m.Subject} • {m.FileType}</p></div><span className="text-xs font-bold text-primary">Open ↗</span></a>)}</div>}</div>;
+        }
+        if (tab === "videos") {
+          const vids = db.videos.filter(v => v.Class === user.grade);
+          return <div className="space-y-4 fade-in"><h3 className="font-bold">Class Lectures ({user.grade})</h3>{vids.length === 0 ? <div className="bg-white p-8 rounded-2xl border text-center text-xs text-slate-400">No videos yet.</div> : <div className="grid grid-cols-1 md:grid-cols-3 gap-5">{vids.map(v => <div key={v.ID} className="bg-white rounded-2xl border overflow-hidden shadow-sm"><div className="aspect-video bg-black"><iframe src={v.URL} className="w-full h-full" frameBorder="0" allowFullScreen></iframe></div><div className="p-4"><span className="text-[10px] font-bold uppercase text-primary">{v.Subject}</span><h4 className="font-bold text-sm">{v.Title}</h4><p className="text-xs text-slate-500">By {v.Teacher}</p></div></div>)}</div>}</div>;
+        }
+        const myLeaves = db.leaves.filter(l => l.StudentEmail === user.email);
+        const submitLeave = async (e) => { e.preventDefault(); await apiCall("applyLeave", { studentEmail: user.email, studentName: user.name, grade: user.grade, date, reason }); setDate(""); setReason(""); await syncData(true); showToast("Leave Submitted", "Sent to Class Teacher."); };
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 fade-in">
+            <form onSubmit={submitLeave} className="bg-white p-6 rounded-2xl border shadow-sm space-y-4 h-fit">
+              <h3 className="font-bold">Apply for Leave</h3>
+              <input type="date" required value={date} onChange={e => setDate(e.target.value)} className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+              <textarea required rows="4" value={reason} onChange={e => setReason(e.target.value)} placeholder="Reason..." className="w-full px-3 py-2.5 rounded-xl border text-sm" />
+              <button type="submit" className="w-full bg-primary text-white py-3 rounded-xl font-bold text-sm">Submit</button>
+            </form>
+            <div className="lg:col-span-2 bg-white p-6 rounded-2xl border shadow-sm space-y-3">
+              <h3 className="font-bold">Leave History</h3>
+              {myLeaves.map(l => <div key={l.ID} className="p-4 rounded-xl bg-slate-50 border flex justify-between gap-3"><div><span className="font-bold text-sm">{String(l.Date).slice(0, 10)}</span><span className="ml-2 text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-primary">{l.Status}</span><p className="text-xs text-slate-600 mt-1">{l.Reason}</p></div>{l.TeacherNote && <div className="bg-white p-2 rounded border text-xs"><b>Note:</b> {l.TeacherNote}</div>}</div>)}
+            </div>
+          </div>
+        );
+      };
+
+      // --- TEACHER PORTAL ---
+      const TeacherGradebook = () => {
+        const students = db.users.filter(u => u.role === "student" && u.grade === user.grade);
+        const [exam, setExam] = useState(EXAMS[0]), [ed, setEd] = useState(null), [mForm, setMForm] = useState({}), [nForm, setNForm] = useState("");
+        const [qSt, setQSt] = useState(null), [qTxt, setQTxt] = useState(""), [addSt, setAddSt] = useState(false);
+        const [stF, setStF] = useState({ name: "", email: "", password: "student123", parentName: "", parentPhone: "", parentEmail: "", assignedBus: db.buses[0]?.BusID || "" });
+
+        const startEdit = (st) => {
+          const row = db.marks.find(m => m.StudentEmail === st.email && m.Exam === exam);
+          setEd(st.email); setMForm(row?.MarksObj && Object.keys(row.MarksObj).length ? { ...row.MarksObj } : { Math: 0, Science: 0, English: 0 }); setNForm(row?.TeacherNote || "");
+        };
+        const saveMarks = async (em) => {
+          const res = await apiCall("saveMarks", { studentEmail: em, exam, marksObj: mForm, teacherNote: nForm, updatedBy: user.name });
+          setEd(null); await syncData(true); showToast("Marks Saved & Alert Logged", `Overall: ${res.percentage}% • ${res.status}`, res.waLink);
+        };
+        const sendNote = async (e) => {
+          e.preventDefault();
+          const res = await apiCall("addStudentNote", { studentEmail: qSt.email, note: qTxt, category: "Teacher Remark", updatedBy: user.name });
+          setQSt(null); setQTxt(""); await syncData(true); showToast("Note Logged & Sent", res.status, res.waLink);
+        };
+        const regStudent = async (e) => {
+          e.preventDefault(); await apiCall("addUser", { ...stF, role: "student", grade: user.grade });
+          setAddSt(false); await syncData(true); showToast("Student Registered", "Saved to Google Sheet.");
         };
 
-        const App = () => {
-            const [view, setView] = useState('landing');
-            const [user, setUser] = useState(null);
-            const [activeTab, setActiveTab] = useState('home');
-            const [db, setDb] = useState(loadDB());
-            const [toastMessage, setToastMessage] = useState(null);
-            const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+        return (
+          <div className="space-y-5 fade-in">
+            <div className="bg-primary text-white p-6 rounded-2xl flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+              <div><h2 className="text-xl font-black">Gradebook & Parent Auto-Reports</h2><p className="text-xs text-indigo-200">{user.grade} • {user.isClassTeacher ? "Class Teacher" : "Subject Teacher"}</p></div>
+              <div className="flex gap-2">
+                <select value={exam} onChange={e => setExam(e.target.value)} className="px-3 py-2 rounded-xl text-xs font-bold text-secondary bg-white">{EXAMS.map(x => <option key={x} value={x}>{x}</option>)}</select>
+                {user.isClassTeacher && <button onClick={() => setAddSt(!addSt)} className="px-4 py-2 rounded-xl bg-white/20 text-xs font-bold">+ Add Student</button>}
+              </div>
+            </div>
 
-            useEffect(() => {
-                const session = localStorage.getItem('activeUser_v8');
-                if (session) { 
-                    const sessionUser = db.users[JSON.parse(session).email];
-                    if(sessionUser && sessionUser.status !== 'blocked') { setUser(sessionUser); setView('dashboard'); }
-                    else handleLogout();
-                }
-            }, [db]);
+            {addSt && (
+              <form onSubmit={regStudent} className="bg-white p-5 rounded-2xl border border-indigo-200 grid grid-cols-1 md:grid-cols-3 gap-3">
+                <input required placeholder="Student Name" value={stF.name} onChange={e => setStF({ ...stF, name: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                <input required type="email" placeholder="Student Email" value={stF.email} onChange={e => setStF({ ...stF, email: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                <input required placeholder="Password" value={stF.password} onChange={e => setStF({ ...stF, password: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                <input required placeholder="Parent Name" value={stF.parentName} onChange={e => setStF({ ...stF, parentName: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                <input required placeholder="Parent WhatsApp (10-digit)" value={stF.parentPhone} onChange={e => setStF({ ...stF, parentPhone: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                <input required type="email" placeholder="Parent Email" value={stF.parentEmail} onChange={e => setStF({ ...stF, parentEmail: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                <select value={stF.assignedBus} onChange={e => setStF({ ...stF, assignedBus: e.target.value })} className="px-3 py-2 rounded-lg border text-xs"><option value="">No Bus</option>{db.buses.map(b => <option key={b.BusID} value={b.BusID}>{b.BusNumber}</option>)}</select>
+                <button type="submit" className="md:col-span-2 bg-primary text-white py-2 rounded-lg text-xs font-bold">Save Student</button>
+              </form>
+            )}
 
-            const handleLogin = (userData) => { setUser(userData); localStorage.setItem('activeUser_v8', JSON.stringify(userData)); setActiveTab('home'); setView('dashboard'); window.scrollTo(0,0); };
-            const handleLogout = () => { setUser(null); localStorage.removeItem('activeUser_v8'); setView('landing'); window.scrollTo(0,0); };
-            const updateDB = (newDB) => { setDb(newDB); saveDB(newDB); };
-            const triggerToast = (msg) => { setToastMessage(msg); setTimeout(() => setToastMessage(null), 5000); };
-            const navClick = (id) => { setActiveTab(id); setMobileMenuOpen(false); window.scrollTo(0,0); };
+            {qSt && (
+              <form onSubmit={sendNote} className="bg-amber-50 p-5 rounded-2xl border border-amber-200 space-y-3">
+                <div className="flex justify-between"><h4 className="font-bold text-sm">Send Note to {qSt.name}'s Parent ({qSt.parentPhone})</h4><button type="button" onClick={() => setQSt(null)} className="text-xs font-bold">Cancel</button></div>
+                <textarea required rows="2" value={qTxt} onChange={e => setQTxt(e.target.value)} placeholder="Enter note..." className="w-full p-3 rounded-xl border text-xs bg-white" />
+                <button type="submit" className="px-5 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Log & Notify Parent</button>
+              </form>
+            )}
 
-            // --- STUDENT VIEWS ---
-            const StudentHome = () => {
-                const [selectedExam, setSelectedExam] = useState(EXAMS[0]);
-                const myTimetable = db.timetable.filter(t => t.grade === user.grade).sort((a,b) => a.time.localeCompare(b.time));
-                const myNotices = db.notices.filter(n => (n.targetClass === 'All' || n.targetClass === user.grade) && (!n.targetUser || n.targetUser === user.email));
-                const currentExamMarks = user.marks ? user.marks[selectedExam] : null;
-                const examPercentage = calculatePercentage(currentExamMarks).toFixed(1);
-
-                return (
-                    <div className="space-y-6 fade-in">
-                        {myNotices.filter(n => n.targetUser === user.email).map(n => (
-                            <div key={n.id} className="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-lg shadow-sm"><p className="font-bold text-red-800 flex items-center"><Icons.Bell /><span className="ml-2">Direct Message from Admin</span></p><p className="text-red-700 mt-1">{n.content}</p></div>
-                        ))}
-
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                            <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex flex-col justify-between h-full">
-                                <div><p className="text-sm text-gray-500 font-medium">My Attendance</p><p className="text-4xl font-extrabold text-green-600 mt-2">{user.attendance}%</p></div>
-                                <div className="mt-4 text-xs text-gray-400 border-t pt-3">Maintained throughout current semester.</div>
-                            </div>
-                            <div className="lg:col-span-2 bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
-                                <div className="flex flex-col sm:flex-row justify-between sm:items-end mb-4 gap-3">
-                                    <p className="text-sm text-gray-500 font-medium">Academic Performance Tracking</p>
-                                    <div className="flex items-center space-x-3">
-                                        <select value={selectedExam} onChange={e=>setSelectedExam(e.target.value)} className="text-sm border border-gray-200 rounded px-2 py-1 outline-none focus:border-primary">{EXAMS.map(e => <option key={e} value={e}>{e}</option>)}</select>
-                                        <span className="text-sm font-bold bg-indigo-100 text-indigo-700 px-3 py-1 rounded">{examPercentage}%</span>
-                                    </div>
-                                </div>
-                                <div className="flex space-x-4 overflow-x-auto pb-2">
-                                    {currentExamMarks ? Object.entries(currentExamMarks).map(([subject, score]) => (
-                                        <div key={subject} className="bg-gray-50 px-4 py-3 rounded-lg text-center flex-shrink-0 w-24 border border-gray-100"><p className="text-xs text-gray-400 font-bold uppercase mb-1">{subject}</p><p className={`text-xl font-bold ${score < 35 ? 'text-red-500' : 'text-gray-800'}`}>{score}</p></div>
-                                    )) : <p className="text-sm text-gray-400 italic py-4">No marks uploaded for {selectedExam} yet.</p>}
-                                </div>
-                            </div>
-                        </div>
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-                                <h3 className="text-lg font-bold text-secondary mb-4 flex items-center"><Icons.Calendar /><span className="ml-2">My Timetable ({user.grade})</span></h3>
-                                <div className="space-y-3">
-                                    {myTimetable.length === 0 ? <p className="text-sm text-gray-400">No classes scheduled.</p> : null}
-                                    {myTimetable.map((cls) => (
-                                        <div key={cls.id} className="flex flex-col sm:flex-row sm:items-center p-3 rounded-lg border border-gray-100 bg-gray-50">
-                                            <div className="w-24 text-sm font-bold text-primary mb-1 sm:mb-0">{cls.time}</div>
-                                            <div className="flex-1"><div className="font-bold text-gray-800 text-sm">{cls.subject}</div><div className="text-xs text-gray-500">{cls.teacher}</div></div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                            {db.settings.enableNotices && (
-                            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 lg:h-[400px] overflow-y-auto">
-                                <h3 className="text-lg font-bold text-secondary mb-4 flex items-center sticky top-0 bg-white pb-2"><Icons.Bell /><span className="ml-2">Notice Board</span></h3>
-                                <div className="space-y-4">
-                                    {myNotices.length === 0 ? <p className="text-sm text-gray-400">No active notices.</p> : null}
-                                    {myNotices.map(notice => (
-                                        <div key={notice.id} className="p-4 bg-gray-50 rounded-xl border-t-4 border-primary shadow-sm">
-                                            <div className="flex justify-between items-center mb-2">
-                                                <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${notice.type === 'Urgent' ? 'bg-red-100 text-red-700' : 'bg-indigo-100 text-indigo-700'}`}>{notice.type}</span>
-                                                <span className="text-xs font-medium text-gray-400">{notice.date}</span>
-                                            </div>
-                                            <h4 className="text-sm font-bold text-gray-800 mb-1">{notice.title}</h4>
-                                            <div className="text-xs text-gray-600 whitespace-pre-wrap">{notice.content}</div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                            )}
-                        </div>
-                    </div>
-                );
-            };
-
-            const StudentMaterials = () => {
-                const myMaterials = db.materials?.filter(m => m.targetClass === user.grade) || [];
-                return (
-                    <div className="fade-in space-y-6">
-                        <div className="bg-primary rounded-2xl p-6 text-white shadow-md flex justify-between items-center">
-                            <div><h2 className="text-2xl font-bold">Study Materials</h2><p className="text-indigo-200">Download notes and files for <strong>{user.grade}</strong>.</p></div>
-                            <div className="hidden md:flex p-4 bg-white/20 rounded-full"><Icons.Folder /></div>
-                        </div>
-                        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                            {myMaterials.length === 0 ? <p className="text-center text-gray-400 py-10">No materials uploaded for your class yet.</p> : (
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                    {myMaterials.map(mat => (
-                                        <a key={mat.id} href={mat.url} target="_blank" className="border border-gray-200 p-4 rounded-xl flex items-center justify-between hover:shadow-md transition bg-gray-50 group cursor-pointer">
-                                            <div className="flex items-center space-x-3 overflow-hidden">
-                                                <div className="w-10 h-10 flex-shrink-0 rounded-lg bg-indigo-100 flex items-center justify-center text-primary"><Icons.Folder /></div>
-                                                <div className="min-w-0">
-                                                    <p className="font-bold text-gray-800 text-sm truncate">{mat.title}</p>
-                                                    <p className="text-xs text-gray-500 mt-0.5">{mat.subject} • {mat.type}</p>
-                                                </div>
-                                            </div>
-                                            <div className="text-gray-400 group-hover:text-primary transition p-2 bg-white rounded-full border border-gray-200"><Icons.Download /></div>
-                                        </a>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                );
-            };
-
-            const StudentVideos = () => {
-                const myVideos = db.videos.filter(v => v.targetClass === user.grade);
-                return (
-                    <div className="fade-in space-y-6">
-                        <h3 className="text-xl font-bold text-secondary border-b pb-2">Class Lectures for {user.grade}</h3>
-                        {myVideos.length === 0 ? <div className="text-center py-10 text-gray-400 bg-white rounded-xl shadow-sm border border-gray-100">No videos uploaded for your class yet.</div> : (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                                {myVideos.map(video => (
-                                    <div key={video.id} className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100">
-                                        <div className="aspect-video bg-black relative"><iframe src={video.url} className="absolute top-0 left-0 w-full h-full" frameBorder="0" allowFullScreen></iframe></div>
-                                        <div className="p-4"><span className="text-[10px] font-bold uppercase tracking-wider text-primary mb-1 block">{video.subject}</span><h4 className="font-bold text-gray-800 mb-1 leading-tight">{video.title}</h4><p className="text-xs text-gray-500">By {video.teacher}</p></div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                );
-            };
-
-            const StudentLeaveManagement = () => {
-                const [date, setDate] = useState(''); const [reason, setReason] = useState('');
-                const myLeaves = db.leaves.filter(l => l.studentEmail === user.email).sort((a,b) => new Date(b.date) - new Date(a.date));
-                const handleSubmit = (e) => { e.preventDefault(); updateDB({...db, leaves: [{ id: Date.now(), studentEmail: user.email, studentName: user.name, grade: user.grade, date, reason, status: 'Pending', note: '' }, ...db.leaves]}); setDate(''); setReason(''); triggerToast("Leave request submitted successfully."); };
-                return (
-                    <div className="fade-in grid grid-cols-1 lg:grid-cols-3 gap-6">
-                        <div className="lg:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 h-fit">
-                            <h3 className="text-lg font-bold text-secondary mb-4 flex items-center"><Icons.FileText /><span className="ml-2">Apply for Leave</span></h3>
-                            <form onSubmit={handleSubmit} className="space-y-4">
-                                <div><label className="block text-sm font-medium text-gray-700 mb-1">Date</label><input type="date" value={date} onChange={e=>setDate(e.target.value)} required min={todayStr} className="w-full text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary" /></div>
-                                <div><label className="block text-sm font-medium text-gray-700 mb-1">Reason</label><textarea value={reason} onChange={e=>setReason(e.target.value)} required rows="4" className="w-full text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary resize-none" placeholder="Explain your reason..."></textarea></div>
-                                <button type="submit" className="w-full bg-primary text-white py-2.5 rounded-lg text-sm font-bold hover:bg-indigo-700 transition">Submit Request</button>
-                            </form>
-                        </div>
-                        <div className="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-                            <h3 className="text-lg font-bold text-secondary mb-4">My Leave History</h3>
-                            <div className="space-y-4">
-                                {myLeaves.length === 0 ? <p className="text-sm text-gray-400">No leave requests found.</p> : null}
-                                {myLeaves.map(l => (
-                                    <div key={l.id} className="p-4 border border-gray-100 rounded-xl bg-gray-50 flex flex-col md:flex-row justify-between md:items-start gap-4">
-                                        <div>
-                                            <div className="flex items-center space-x-2 mb-1"><span className="font-bold text-gray-800">{new Date(l.date).toLocaleDateString('en-US', {weekday:'short', month:'short', day:'numeric'})}</span><span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${l.status==='Approved'?'bg-green-100 text-green-700':l.status==='Denied'?'bg-red-100 text-red-700':'bg-yellow-100 text-yellow-700'}`}>{l.status}</span></div>
-                                            <p className="text-sm text-gray-600">{l.reason}</p>
-                                        </div>
-                                        {l.note && <div className="bg-white p-3 rounded-lg border border-indigo-100 w-full md:max-w-xs"><p className="text-[10px] uppercase font-bold text-indigo-400 mb-1">Note from Teacher:</p><p className="text-xs text-gray-700">{l.note}</p></div>}
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                );
-            }
-
-            // --- TEACHER VIEWS ---
-            const AddStudentModal = ({ onClose }) => {
-                const [form, setForm] = useState({ name: '', email: '', parentName: '', parentPhone: '', parentEmail: '' });
-                const handleAdd = (e) => {
-                    e.preventDefault(); if(db.users[form.email.toLowerCase()]) return alert("Email already exists!");
-                    const newStudent = { email: form.email.toLowerCase(), name: form.name, role: "student", grade: user.classAssigned, attendance: 100, marks: {}, parentName: form.parentName, parentPhone: form.parentPhone, parentEmail: form.parentEmail, status: "active" };
-                    updateDB({...db, users: {...db.users, [newStudent.email]: newStudent}}); triggerToast(`Successfully registered ${form.name}.`); onClose();
-                };
-                return (
-                    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[100] flex items-center justify-center p-4 fade-in">
-                        <div className="bg-white rounded-2xl max-w-md w-full overflow-hidden shadow-2xl">
-                            <div className="bg-secondary p-4 text-white flex justify-between items-center"><h2 className="text-lg font-bold">Register New Student</h2><button onClick={onClose}><Icons.XCircle /></button></div>
-                            <form onSubmit={handleAdd} className="p-6 space-y-4">
-                                <p className="text-xs text-primary font-bold uppercase mb-2">Student Details (Class: {user.classAssigned})</p>
-                                <input type="text" placeholder="Full Name" required value={form.name} onChange={e=>setForm({...form, name: e.target.value})} className="w-full text-sm px-3 py-2 rounded-lg border focus:border-primary outline-none" />
-                                <input type="email" placeholder="Email (Login ID)" required value={form.email} onChange={e=>setForm({...form, email: e.target.value})} className="w-full text-sm px-3 py-2 rounded-lg border focus:border-primary outline-none" />
-                                <p className="text-xs text-primary font-bold uppercase mt-4 mb-2">Parent Details</p>
-                                <input type="text" placeholder="Parent Name" required value={form.parentName} onChange={e=>setForm({...form, parentName: e.target.value})} className="w-full text-sm px-3 py-2 rounded-lg border focus:border-primary outline-none" />
-                                <input type="tel" placeholder="Parent Phone" required value={form.parentPhone} onChange={e=>setForm({...form, parentPhone: e.target.value})} className="w-full text-sm px-3 py-2 rounded-lg border focus:border-primary outline-none" />
-                                <input type="email" placeholder="Parent Email" required value={form.parentEmail} onChange={e=>setForm({...form, parentEmail: e.target.value})} className="w-full text-sm px-3 py-2 rounded-lg border focus:border-primary outline-none" />
-                                <button type="submit" className="w-full bg-primary text-white py-2.5 rounded-lg font-bold hover:bg-indigo-700 transition">Register Student</button>
-                            </form>
-                        </div>
-                    </div>
-                );
-            };
-
-            const TeacherGradebook = () => {
-                const myStudents = Object.values(db.users).filter(u => u.role === 'student' && u.grade === user.classAssigned);
-                const [selectedExam, setSelectedExam] = useState(EXAMS[0]);
-                const [editingStudent, setEditingStudent] = useState(null); 
-                const [editForm, setEditForm] = useState({});
-                const [showAddModal, setShowAddModal] = useState(false);
-
-                const startEdit = (student) => { 
-                    setEditingStudent(student.email); 
-                    const currentMarks = student.marks?.[selectedExam] || {};
-                    if(Object.keys(currentMarks).length === 0) setEditForm({ Math: 0, Science: 0, English: 0 });
-                    else setEditForm({ ...currentMarks }); 
-                };
-                
-                const saveEdit = (email) => { 
-                    const newDB = { ...db }; 
-                    if(!newDB.users[email].marks) newDB.users[email].marks = {};
-                    newDB.users[email].marks[selectedExam] = { ...editForm };
-                    updateDB(newDB); setEditingStudent(null); triggerToast("Grades updated.");
-                };
-                
-                const handleMarkChange = (subject, val) => { setEditForm({ ...editForm, [subject]: parseInt(val) || 0 }); };
-                const addSubject = () => { const subName = prompt("Enter Subject Name:"); if(subName) setEditForm({...editForm, [subName]: 0}); };
-
-                return (
-                    <div className="fade-in space-y-6">
-                        {showAddModal && <AddStudentModal onClose={() => setShowAddModal(false)} />}
-                        <div className="bg-primary rounded-2xl p-6 text-white shadow-md flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                            <div><h2 className="text-2xl font-bold">Class Gradebook</h2><p className="text-indigo-200">Role: {user.isClassTeacher ? "Class Teacher" : "Subject Teacher"} | Class: <strong>{user.classAssigned}</strong></p></div>
-                            {user.isClassTeacher && <button onClick={()=>setShowAddModal(true)} className="bg-white text-primary px-4 py-2 rounded-lg font-bold text-sm shadow hover:bg-gray-50 flex items-center"><Icons.Plus /><span className="ml-1">Add Student</span></button>}
-                        </div>
-                        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-                            <div className="p-4 border-b border-gray-100 bg-gray-50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <h3 className="font-bold text-secondary">Exam Grading Terminal</h3>
-                                <div className="flex items-center space-x-2">
-                                    <span className="text-sm font-medium text-gray-600">Select Exam:</span>
-                                    <select value={selectedExam} onChange={e=>setSelectedExam(e.target.value)} className="text-sm font-bold border border-gray-200 rounded px-3 py-1.5 outline-none focus:border-primary text-primary">{EXAMS.map(e => <option key={e} value={e}>{e}</option>)}</select>
-                                </div>
-                            </div>
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left border-collapse min-w-[800px]">
-                                    <thead><tr className="bg-white text-gray-500 text-sm border-b"><th className="p-4 font-medium">Student Info</th><th className="p-4 font-medium">Marks for {selectedExam}</th><th className="p-4 font-medium">{selectedExam} %</th><th className="p-4 font-medium text-right">Actions</th></tr></thead>
-                                    <tbody className="text-sm text-gray-700">
-                                        {myStudents.length===0 && <tr><td colSpan="4" className="p-6 text-center text-gray-400">No students found.</td></tr>}
-                                        {myStudents.map((s, i) => {
-                                            const isEditing = editingStudent === s.email;
-                                            const examMarks = s.marks?.[selectedExam] || {};
-                                            const percentage = calculatePercentage(isEditing ? editForm : examMarks).toFixed(1);
-                                            return (
-                                            <tr key={i} className={`border-b border-gray-50 transition ${isEditing ? 'bg-indigo-50/30' : 'hover:bg-gray-50/50'}`}>
-                                                <td className="p-4"><p className="font-bold text-gray-900">{s.name}</p><p className="text-xs text-gray-400">{s.email}</p></td>
-                                                <td className="p-4">
-                                                    <div className="flex gap-2 flex-wrap items-center">
-                                                        {Object.entries(isEditing ? editForm : examMarks).map(([sub, mark]) => (
-                                                            <div key={sub} className="flex flex-col border border-gray-200 rounded p-1 text-xs bg-white shadow-sm"><span className="text-gray-400 mb-1">{sub}</span>{isEditing ? <input type="number" max="100" min="0" value={mark} onChange={e => handleMarkChange(sub, e.target.value)} className="w-12 p-0.5 text-center border border-gray-300 rounded font-bold text-primary" /> : <span className="font-bold text-center text-gray-800">{mark}</span>}</div>
-                                                        ))}
-                                                        {isEditing && <button onClick={addSubject} className="text-xs bg-gray-200 hover:bg-gray-300 px-2 py-1 rounded border border-gray-300">+ Sub</button>}
-                                                        {!isEditing && Object.keys(examMarks).length === 0 && <span className="text-xs text-gray-400 italic">No marks entered</span>}
-                                                    </div>
-                                                </td>
-                                                <td className="p-4"><span className={`font-bold ${percentage < 35 ? 'text-red-500' : 'text-primary'}`}>{percentage}%</span></td>
-                                                <td className="p-4 text-right">
-                                                    {isEditing ? <button onClick={() => saveEdit(s.email)} className="bg-green-500 text-white px-4 py-1.5 rounded text-xs font-bold shadow hover:bg-green-600 transition">Save Grades</button> : <button onClick={() => startEdit(s)} className="text-gray-500 hover:text-primary transition flex items-center justify-end w-full"><Icons.Edit /><span className="ml-1 text-xs font-bold">Edit Grades</span></button>}
-                                                </td>
-                                            </tr>
-                                        )})}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                );
-            };
-
-            const TeacherAttendance = () => {
-                const myStudents = Object.values(db.users).filter(u => u.role === 'student' && u.grade === user.classAssigned);
-                const classTimetable = db.timetable.filter(t => t.grade === user.classAssigned);
-                const [selectedPeriod, setSelectedPeriod] = useState(classTimetable.length > 0 ? classTimetable[0].id : '');
-                const [attendanceMap, setAttendanceMap] = useState({});
-
-                useEffect(() => { const initMap = {}; myStudents.forEach(s => initMap[s.email] = true); setAttendanceMap(initMap); }, [selectedPeriod, db.users]);
-
-                const handleToggle = (email) => setAttendanceMap({...attendanceMap, [email]: !attendanceMap[email]});
-
-                const handleSubmitAttendance = () => {
-                    if(!selectedPeriod) return alert("Select a period first.");
-                    let notificationLogs = [];
-                    myStudents.forEach(student => {
-                        if (!attendanceMap[student.email]) {
-                            const activeLeave = db.leaves.find(l => l.studentEmail === student.email && l.date === todayStr && l.status === 'Approved');
-                            if (!activeLeave) notificationLogs.push(`Email sent to ${student.parentEmail} & SMS to ${student.parentPhone} for ${student.name}'s absence.`);
-                        }
-                    });
-                    if (notificationLogs.length > 0) triggerToast(notificationLogs.join(" \n\n"));
-                    else triggerToast("Attendance recorded successfully. All present or on approved leave.");
-                };
-
-                return (
-                    <div className="fade-in space-y-6 max-w-4xl mx-auto">
-                        <div className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-gray-100">
-                            <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 border-b pb-4 gap-4">
-                                <h3 className="text-lg font-bold text-secondary flex items-center"><Icons.ClipboardCheck /><span className="ml-2">Live Class Attendance</span></h3>
-                                <select value={selectedPeriod} onChange={e=>setSelectedPeriod(e.target.value)} className="w-full md:w-auto px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-bold text-primary outline-none">
-                                    {classTimetable.length === 0 ? <option value="">No periods scheduled</option> : classTimetable.map(c => <option key={c.id} value={c.id}>{c.time} - {c.subject}</option>)}
-                                </select>
-                            </div>
-                            <div className="space-y-3 mb-8">
-                                {myStudents.length===0 && <p className="text-center text-gray-400 py-4">No students to track.</p>}
-                                {myStudents.map(s => {
-                                    const isPresent = attendanceMap[s.email];
-                                    const activeLeave = db.leaves.find(l => l.studentEmail === s.email && l.date === todayStr && l.status === 'Approved');
-                                    return (
-                                    <div key={s.email} className={`flex items-center justify-between p-3 md:p-4 border rounded-xl transition ${activeLeave ? 'bg-orange-50/50 border-orange-200' : isPresent ? 'bg-white border-gray-200' : 'bg-red-50/30 border-red-200'}`}>
-                                        <div className="flex items-center space-x-3 md:space-x-4">
-                                            <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 font-bold text-xs md:text-sm">{s.name.charAt(0)}</div>
-                                            <div><p className="font-bold text-gray-800 text-sm md:text-base">{s.name}</p>{activeLeave && <span className="text-[9px] md:text-[10px] uppercase font-bold bg-orange-100 text-orange-700 px-2 py-0.5 rounded block mt-1">On Approved Leave Today</span>}</div>
-                                        </div>
-                                        {activeLeave ? <span className="text-sm font-bold text-orange-500">Excused</span> : (
-                                            <div className="flex items-center space-x-2 md:space-x-3">
-                                                <span className={`text-xs md:text-sm font-bold ${isPresent ? 'text-green-600' : 'text-red-500'}`}>{isPresent ? 'Present' : 'Absent'}</span>
-                                                <div className="relative inline-block w-10 md:w-12 mr-1 md:mr-2 align-middle select-none transition duration-200 ease-in"><input type="checkbox" id={`toggle-${s.email}`} checked={isPresent} onChange={()=>handleToggle(s.email)} className="toggle-checkbox absolute block w-5 h-5 md:w-6 md:h-6 rounded-full bg-white border-4 border-gray-300 appearance-none cursor-pointer transition-transform duration-200 ease-in-out"/><label htmlFor={`toggle-${s.email}`} className={`toggle-label block overflow-hidden h-5 md:h-6 rounded-full cursor-pointer transition-colors duration-200 ease-in-out ${isPresent ? 'bg-green-500' : 'bg-red-400'}`}></label></div>
-                                            </div>
-                                        )}
-                                    </div>
-                                )})}
-                            </div>
-                            <button onClick={handleSubmitAttendance} className="w-full bg-primary text-white py-3 md:py-4 rounded-xl font-bold shadow-lg hover:bg-indigo-700 transition transform hover:-translate-y-0.5 text-sm md:text-base">Submit Attendance & Notify Parents</button>
-                        </div>
-                    </div>
-                );
-            };
-
-            const TeacherTimetable = () => {
-                const [targetClass, setTargetClass] = useState(user.classAssigned);
-                const [time, setTime] = useState(''); const [subject, setSubject] = useState(''); const [teacherName, setTeacherName] = useState(user.name);
-                const handleAdd = (e) => { e.preventDefault(); updateDB({ ...db, timetable: [...db.timetable, { id: Date.now(), grade: targetClass, time, subject, teacher: teacherName }] }); setTime(''); setSubject(''); triggerToast("Timetable updated."); };
-                const handleDelete = (id) => updateDB({ ...db, timetable: db.timetable.filter(t => t.id !== id) });
-                const viewingTimetable = db.timetable.filter(t => t.grade === targetClass).sort((a,b) => a.time.localeCompare(b.time));
-
-                return (
-                    <div className="fade-in space-y-6">
-                        <div className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-gray-100">
-                            <div className="flex flex-col md:flex-row md:items-center justify-between mb-6 border-b pb-4 gap-4">
-                                <h3 className="text-lg font-bold text-secondary flex items-center"><Icons.Calendar /><span className="ml-2">Manage Timetable</span></h3>
-                                <select value={targetClass} onChange={e=>setTargetClass(e.target.value)} className="w-full md:w-auto px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm font-bold text-primary outline-none">{db.classes.map(c => <option key={c} value={c}>View: {c}</option>)}</select>
-                            </div>
-                            <form onSubmit={handleAdd} className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-indigo-50/50 p-4 rounded-xl mb-6 border border-indigo-100">
-                                <input type="text" placeholder="Time (e.g. 09:00 AM)" value={time} onChange={e=>setTime(e.target.value)} required className="px-3 py-2 text-sm rounded-lg border outline-none focus:border-primary" />
-                                <input type="text" placeholder="Subject" value={subject} onChange={e=>setSubject(e.target.value)} required className="px-3 py-2 text-sm rounded-lg border outline-none focus:border-primary" />
-                                <input type="text" placeholder="Professor Name" value={teacherName} onChange={e=>setTeacherName(e.target.value)} required className="px-3 py-2 text-sm rounded-lg border outline-none focus:border-primary" />
-                                <button type="submit" className="bg-primary text-white py-2 rounded-lg text-sm font-bold hover:bg-indigo-700 transition flex items-center justify-center"><Icons.Plus /><span className="ml-1">Add Slot</span></button>
-                            </form>
+            <div className="bg-white rounded-2xl border shadow-sm overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[740px]">
+                <thead className="bg-slate-50 border-b text-slate-500"><tr><th className="p-4">Student</th><th className="p-4">{exam} Marks & Remark</th><th className="p-4">%</th><th className="p-4 text-right">Actions</th></tr></thead>
+                <tbody>
+                  {students.map(st => {
+                    const row = db.marks.find(m => m.StudentEmail === st.email && m.Exam === exam);
+                    const isEd = ed === st.email;
+                    return (
+                      <tr key={st.email} className="border-b last:border-0">
+                        <td className="p-4"><p className="font-bold">{st.name}</p><p className="text-slate-400">{st.parentPhone} • Att: {st.attendance}%</p></td>
+                        <td className="p-4">
+                          {isEd ? (
                             <div className="space-y-2">
-                                {viewingTimetable.length === 0 && <p className="text-center text-gray-400 py-4 text-sm">No slots created for {targetClass}.</p>}
-                                {viewingTimetable.map(t => (
-                                    <div key={t.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 border border-gray-100 rounded-xl bg-white hover:shadow-sm transition gap-4">
-                                        <div className="flex items-center space-x-4"><div className="w-24 text-sm font-bold text-primary bg-indigo-50 py-1 px-2 rounded text-center">{t.time}</div><div><p className="font-bold text-gray-800 text-sm">{t.subject}</p><p className="text-xs text-gray-500">Prof: {t.teacher}</p></div></div>
-                                        <button onClick={()=>handleDelete(t.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition self-end sm:self-auto"><Icons.Trash /></button>
-                                    </div>
-                                ))}
+                              <div className="flex flex-wrap gap-2 items-center">
+                                {Object.entries(mForm).map(([s, v]) => <div key={s} className="border rounded-lg p-1.5 bg-slate-50"><div className="text-[10px] font-bold">{s}</div><input type="number" min="0" max="100" value={v} onChange={e => setMForm({ ...mForm, [s]: Number(e.target.value) })} className="w-14 text-center font-bold border rounded bg-white" /></div>)}
+                                <button type="button" onClick={() => { const s = prompt("Subject:"); if (s) setMForm({ ...mForm, [s]: 0 }); }} className="px-2 py-1 rounded bg-slate-200 font-bold">+ Sub</button>
+                              </div>
+                              <input placeholder="Remark (sent to parent)..." value={nForm} onChange={e => setNForm(e.target.value)} className="w-full px-3 py-1.5 rounded-lg border text-xs" />
                             </div>
-                        </div>
-                    </div>
-                );
-            };
+                          ) : <div><p className="font-semibold">{row?.SubjectSummary || "Not graded"}</p>{row?.TeacherNote && <p className="text-[11px] text-amber-700">Note: {row.TeacherNote}</p>}</div>}
+                        </td>
+                        <td className="p-4 font-black text-primary">{row ? `${row.Percentage}%` : "—"}</td>
+                        <td className="p-4 text-right space-x-2">
+                          {isEd ? <button onClick={() => saveMarks(st.email)} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold">Save & Alert</button> : <><button onClick={() => startEdit(st)} className="px-3 py-1.5 rounded-lg bg-indigo-50 text-primary font-bold">Grade</button><button onClick={() => setQSt(st)} className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 font-bold">Note</button></>}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      };
 
-            const TeacherNoticesAndVideos = () => {
-                const [targetClass, setTargetClass] = useState('All'); const [title, setTitle] = useState(''); const [content, setContent] = useState(''); const [type, setType] = useState('Info');
-                const [vidTitle, setVidTitle] = useState(''); const [vidSubject, setVidSubject] = useState(''); const [vidUrl, setVidUrl] = useState(''); const [vidTargetClass, setVidTargetClass] = useState(user.classAssigned);
-                
-                // Materials State
-                const [matTitle, setMatTitle] = useState(''); const [matSubject, setMatSubject] = useState(''); const [matUrl, setMatUrl] = useState(''); const [matType, setMatType] = useState('PDF Document');
+      const TeacherAttendance = () => {
+        const students = db.users.filter(u => u.role === "student" && u.grade === user.grade);
+        const periods = db.timetable.filter(t => t.Class === user.grade);
+        const [pId, setPId] = useState(periods[0]?.ID || ""), [pMap, setPMap] = useState({}), [alerts, setAlerts] = useState([]);
+        const today = new Date().toISOString().slice(0, 10);
+        useEffect(() => { const m = {}; students.forEach(s => m[s.email] = true); setPMap(m); }, [db.users.length, pId]);
 
-                const handleAddNotice = (e) => { e.preventDefault(); updateDB({ ...db, notices: [{ id: Date.now(), date: "Just now", title, content, type, targetClass }, ...db.notices] }); setTitle(''); setContent(''); triggerToast("Notice published."); };
-                const deleteNotice = (id) => updateDB({ ...db, notices: db.notices.filter(n => n.id !== id) });
-                const handleAddVideo = (e) => { e.preventDefault(); const embedUrl = getYoutubeEmbedUrl(vidUrl); if (!embedUrl) return alert("Invalid URL."); updateDB({ ...db, videos: [{ id: Date.now(), title: vidTitle, teacher: user.name, subject: vidSubject, targetClass: vidTargetClass, url: embedUrl }, ...db.videos] }); setVidTitle(''); setVidSubject(''); setVidUrl(''); triggerToast("Video added."); };
-                const deleteVideo = (id) => updateDB({ ...db, videos: db.videos.filter(v => v.id !== id) });
-
-                const handleAddMaterial = (e) => { e.preventDefault(); const currentMats = db.materials || []; updateDB({ ...db, materials: [{ id: Date.now(), title: matTitle, subject: matSubject, teacher: user.name, targetClass: user.classAssigned, date: todayStr, type: matType, url: matUrl }, ...currentMats] }); setMatTitle(''); setMatSubject(''); setMatUrl(''); triggerToast("Material uploaded."); };
-                const deleteMaterial = (id) => updateDB({ ...db, materials: db.materials.filter(m => m.id !== id) });
-
-                return (
-                    <div className="fade-in space-y-6 pb-10">
-                        {/* Notice & Material Row */}
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8">
-                            <div className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col h-[500px]">
-                                <h3 className="text-lg font-bold text-secondary mb-4 flex items-center"><Icons.Bell /><span className="ml-2">Notice Publisher</span></h3>
-                                <form onSubmit={handleAddNotice} className="bg-gray-50 p-4 rounded-xl mb-6 space-y-3 flex-shrink-0 border border-gray-200">
-                                    <div className="flex flex-col sm:flex-row gap-2">
-                                        <select value={targetClass} onChange={e=>setTargetClass(e.target.value)} className="w-full sm:w-1/2 text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary bg-white"><option value="All">All Classes</option>{db.classes.map(c => <option key={c} value={c}>{c}</option>)}</select>
-                                        <select value={type} onChange={e=>setType(e.target.value)} className="w-full sm:w-1/2 text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary bg-white"><option>Info</option><option>Urgent</option></select>
-                                    </div>
-                                    <input type="text" placeholder="Notice Title" value={title} onChange={e=>setTitle(e.target.value)} required className="w-full text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary" />
-                                    <textarea placeholder="Write notice here..." value={content} onChange={e=>setContent(e.target.value)} required rows="3" className="w-full text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary resize-none"></textarea>
-                                    <button type="submit" className="w-full bg-primary text-white py-2 rounded-lg text-sm font-bold hover:bg-indigo-700 transition">Publish Notice</button>
-                                </form>
-                                <div className="overflow-y-auto flex-1 pr-1 space-y-3">
-                                    {db.notices.map(n => (
-                                        <div key={n.id} className="p-3 border border-gray-100 rounded-lg bg-gray-50 flex justify-between items-start">
-                                            <div><span className="text-[10px] bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded font-bold mr-2">{n.targetClass}</span><span className="font-bold text-sm text-gray-800">{n.title}</span></div>
-                                            <button onClick={()=>deleteNotice(n.id)} className="text-red-400 hover:text-red-600"><Icons.Trash /></button>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                            <div className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col h-[500px]">
-                                <h3 className="text-lg font-bold text-secondary mb-4 flex items-center"><Icons.Folder /><span className="ml-2">Study Materials Publisher</span></h3>
-                                <form onSubmit={handleAddMaterial} className="bg-gray-50 p-4 rounded-xl mb-6 space-y-3 flex-shrink-0 border border-gray-200">
-                                    <p className="text-xs text-gray-500 italic mb-1">To ensure fast loading on this prototype, please upload files to Google Drive/Dropbox and paste the Share Link here.</p>
-                                    <div className="flex flex-col sm:flex-row gap-2">
-                                        <input type="text" placeholder="Subject" value={matSubject} onChange={e=>setMatSubject(e.target.value)} required className="w-full sm:w-1/2 text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary" />
-                                        <select value={matType} onChange={e=>setMatType(e.target.value)} className="w-full sm:w-1/2 text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary bg-white"><option>PDF Document</option><option>Word Doc</option><option>External Link</option></select>
-                                    </div>
-                                    <input type="text" placeholder="Material Title (e.g. Chapter 1 Notes)" value={matTitle} onChange={e=>setMatTitle(e.target.value)} required className="w-full text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary" />
-                                    <input type="url" placeholder="Paste Cloud Storage / Drive Link" value={matUrl} onChange={e=>setMatUrl(e.target.value)} required className="w-full text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary" />
-                                    <button type="submit" className="w-full bg-secondary text-white py-2 rounded-lg text-sm font-bold hover:bg-gray-900 transition">Distribute Material to Class</button>
-                                </form>
-                                <div className="overflow-y-auto flex-1 pr-1 space-y-3">
-                                    {(db.materials || []).map(m => (
-                                        <div key={m.id} className="p-3 border border-gray-100 rounded-lg bg-gray-50 flex justify-between items-center">
-                                            <div><p className="font-bold text-sm text-gray-800">{m.title}</p><p className="text-xs text-gray-500">{m.subject} • {m.type}</p></div>
-                                            <button onClick={()=>deleteMaterial(m.id)} className="text-red-400 hover:text-red-600"><Icons.Trash /></button>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Full Width Video Row */}
-                        {db.settings.enableVideos && (
-                            <div className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col">
-                                <h3 className="text-lg font-bold text-secondary mb-4 flex items-center"><Icons.Video /><span className="ml-2">Video Manager</span></h3>
-                                <form onSubmit={handleAddVideo} className="bg-gray-50 p-4 rounded-xl mb-6 space-y-3 flex-shrink-0 border border-gray-200">
-                                    <div className="flex flex-col sm:flex-row gap-2">
-                                        <select value={vidTargetClass} onChange={e=>setVidTargetClass(e.target.value)} className="w-full sm:w-1/3 text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary bg-white">{db.classes.map(c => <option key={c} value={c}>{c}</option>)}</select>
-                                        <input type="text" placeholder="Subject" value={vidSubject} onChange={e=>setVidSubject(e.target.value)} required className="w-full sm:w-2/3 text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary" />
-                                    </div>
-                                    <input type="text" placeholder="Video Title" value={vidTitle} onChange={e=>setVidTitle(e.target.value)} required className="w-full text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary" />
-                                    <input type="url" placeholder="YouTube URL Link" value={vidUrl} onChange={e=>setVidUrl(e.target.value)} required className="w-full text-sm px-3 py-2 rounded-lg border outline-none focus:border-primary" />
-                                    <button type="submit" className="w-full bg-secondary text-white py-2 rounded-lg text-sm font-bold hover:bg-gray-900 transition flex items-center justify-center"><Icons.Plus /><span className="ml-1">Upload</span></button>
-                                </form>
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                    {db.videos.map(v => (
-                                        <div key={v.id} className="flex items-center justify-between p-3 border border-gray-100 rounded-lg bg-gray-50">
-                                            <div className="truncate pr-2"><div className="flex items-center space-x-2 mb-1"><span className="text-[9px] bg-primary/10 text-primary px-2 py-0.5 rounded font-bold">{v.targetClass}</span><p className="text-sm font-bold text-gray-800 truncate">{v.title}</p></div></div>
-                                            <button onClick={()=>deleteVideo(v.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition"><Icons.Trash /></button>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                );
-            };
-
-            const TeacherLeaveApproval = () => {
-                const classLeaves = db.leaves.filter(l => l.grade === user.classAssigned).sort((a,b) => new Date(b.date) - new Date(a.date));
-                const [noteInput, setNoteInput] = useState({});
-                const updateLeaveStatus = (id, newStatus) => {
-                    updateDB({ ...db, leaves: db.leaves.map(l => l.id === id ? { ...l, status: newStatus, note: noteInput[id] || l.note } : l) });
-                    setNoteInput({...noteInput, [id]: ''}); triggerToast(`Leave ${newStatus}.`);
-                };
-
-                return (
-                    <div className="fade-in space-y-6">
-                        <div className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-gray-100">
-                            <h3 className="text-lg font-bold text-secondary mb-6 flex items-center"><Icons.FileText /><span className="ml-2">Leave Requests ({user.classAssigned})</span></h3>
-                            <div className="space-y-4">
-                                {classLeaves.length === 0 && <p className="text-gray-400 text-center py-6">No leave requests pending.</p>}
-                                {classLeaves.map(leave => (
-                                    <div key={leave.id} className="border border-gray-200 rounded-xl overflow-hidden bg-white shadow-sm">
-                                        <div className={`p-4 flex flex-col md:flex-row md:justify-between md:items-center gap-2 border-b ${leave.status === 'Pending' ? 'bg-yellow-50' : 'bg-gray-50'}`}>
-                                            <div><h4 className="font-bold text-gray-900">{leave.studentName}</h4><p className="text-xs text-gray-500">Requested for: <span className="font-bold">{new Date(leave.date).toLocaleDateString('en-US', {weekday:'short', month:'long', day:'numeric'})}</span></p></div>
-                                            <span className={`text-[10px] w-fit uppercase font-bold px-3 py-1 rounded-full ${leave.status==='Approved'?'bg-green-100 text-green-700':leave.status==='Denied'?'bg-red-100 text-red-700':'bg-yellow-200 text-yellow-800'}`}>{leave.status}</span>
-                                        </div>
-                                        <div className="p-4">
-                                            <p className="text-sm text-gray-700 mb-4"><strong>Reason:</strong> {leave.reason}</p>
-                                            {leave.status === 'Pending' ? (
-                                                <div className="space-y-3">
-                                                    <input type="text" placeholder="Add note (optional)" value={noteInput[leave.id] || ''} onChange={e=>setNoteInput({...noteInput, [leave.id]: e.target.value})} className="w-full text-sm px-3 py-2 border border-gray-200 rounded outline-none focus:border-primary bg-gray-50" />
-                                                    <div className="flex space-x-3"><button onClick={()=>updateLeaveStatus(leave.id, 'Approved')} className="flex-1 bg-green-500 text-white py-2 rounded font-bold hover:bg-green-600 transition text-sm">Approve</button><button onClick={()=>updateLeaveStatus(leave.id, 'Denied')} className="flex-1 bg-red-500 text-white py-2 rounded font-bold hover:bg-red-600 transition text-sm">Deny</button></div>
-                                                </div>
-                                            ) : (
-                                                <div>{leave.note && <p className="text-xs text-gray-500 italic bg-gray-50 p-2 rounded"><strong>Note:</strong> {leave.note}</p>}<button onClick={()=>updateLeaveStatus(leave.id, 'Pending')} className="mt-3 text-xs text-indigo-500 font-bold hover:underline">Re-evaluate Request</button></div>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                );
-            }
-
-            // --- ADMIN VIEWS ---
-            const AdminDashboard = () => {
-                const allStudents = Object.values(db.users).filter(u => u.role === 'student');
-                const allTeachers = Object.values(db.users).filter(u => u.role === 'teacher');
-                const avgAttendance = allStudents.length ? Math.round(allStudents.reduce((sum, s) => sum + s.attendance, 0) / allStudents.length) : 0;
-                
-                const classData = db.classes.map(c => {
-                    const classStudents = allStudents.filter(s => s.grade === c);
-                    let classTotalPerc = 0; let count = 0;
-                    classStudents.forEach(s => {
-                        const latestExam = EXAMS[EXAMS.length-1]; 
-                        const marksToUse = s.marks?.[latestExam] || s.marks?.[EXAMS[0]];
-                        if(marksToUse && Object.keys(marksToUse).length > 0) { classTotalPerc += calculatePercentage(marksToUse); count++; }
-                    });
-                    const avg = count > 0 ? Math.round(classTotalPerc / count) : 0;
-                    return { name: c, avg };
-                });
-
-                const [filterType, setFilterType] = useState('student');
-                const [filterClass, setFilterClass] = useState(db.classes[0]);
-                const filteredStudents = allStudents.filter(s => s.grade === filterClass);
-                const [filterStudentEmail, setFilterStudentEmail] = useState('');
-                const [filterTeacherEmail, setFilterTeacherEmail] = useState(allTeachers.length > 0 ? allTeachers[0].email : '');
-
-                useEffect(() => { if(filteredStudents.length > 0 && !filteredStudents.find(s=>s.email===filterStudentEmail)) setFilterStudentEmail(filteredStudents[0].email); }, [filterClass, filteredStudents]);
-
-                const deepDiveStudent = db.users[filterStudentEmail];
-                const deepDiveTeacher = db.users[filterTeacherEmail];
-
-                return (
-                    <div className="fade-in space-y-6">
-                        <div className="bg-gradient-to-r from-secondary to-gray-800 rounded-2xl p-6 md:p-8 text-white shadow-xl flex justify-between items-center">
-                            <div><h2 className="text-2xl md:text-3xl font-bold mb-2">Principal Dashboard</h2><p className="text-gray-400 text-sm">High-level view of institutional performance.</p></div>
-                            <div className="hidden md:block bg-white/10 p-4 rounded-2xl"><Icons.Chart /></div>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100"><p className="text-xs md:text-sm text-gray-500 font-bold uppercase tracking-wider mb-2">Total Enrollment</p><p className="text-3xl md:text-4xl font-black text-gray-800">{allStudents.length}</p></div>
-                            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100"><p className="text-xs md:text-sm text-gray-500 font-bold uppercase tracking-wider mb-2">Active Faculty</p><p className="text-3xl md:text-4xl font-black text-gray-800">{allTeachers.length}</p></div>
-                            <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100"><p className="text-xs md:text-sm text-gray-500 font-bold uppercase tracking-wider mb-2">Global Attendance</p><p className="text-3xl md:text-4xl font-black text-green-500">{avgAttendance}%</p></div>
-                        </div>
-
-                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-                            <h3 className="font-bold text-secondary mb-6 text-lg">Academic Performance by Class (Avg %)</h3>
-                            <div className="h-48 md:h-64 flex items-end justify-around gap-2 md:gap-4 pt-4 border-b border-gray-200 px-2 md:px-4">
-                                {classData.map((d, i) => (
-                                    <div key={i} className="flex flex-col items-center w-full group relative">
-                                        <div className="absolute -top-8 bg-gray-800 text-white text-xs font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition z-10">{d.avg}%</div>
-                                        <div className="w-full max-w-[60px] bg-primary rounded-t-lg transition-all duration-500 hover:bg-indigo-500" style={{ height: `${Math.max(d.avg, 5)}%` }}></div>
-                                        <span className="text-[10px] md:text-xs text-gray-500 font-bold mt-2 text-center truncate w-full">{d.name}</span>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 mt-6 border-l-4 border-l-primary">
-                            <h3 className="font-bold text-secondary mb-4 text-xl flex items-center"><Icons.Eye /><span className="ml-2">Deep Dive Analytics Engine</span></h3>
-                            <div className="flex flex-wrap gap-4 mb-6 bg-gray-50 p-4 rounded-xl border border-gray-200">
-                                <div className="flex flex-col w-full md:w-auto"><label className="text-xs font-bold text-gray-500 uppercase mb-1">Analyze By</label><select value={filterType} onChange={e=>setFilterType(e.target.value)} className="px-3 py-2 border rounded-lg text-sm outline-none focus:border-primary font-medium text-gray-700"><option value="student">Individual Student</option><option value="class">Specific Class Data</option><option value="teacher">Faculty Member</option></select></div>
-                                {(filterType === 'student' || filterType === 'class') && (
-                                    <div className="flex flex-col w-full md:w-auto"><label className="text-xs font-bold text-gray-500 uppercase mb-1">Select Class Domain</label><select value={filterClass} onChange={e=>setFilterClass(e.target.value)} className="px-3 py-2 border rounded-lg text-sm outline-none focus:border-primary">{db.classes.map(c => <option key={c} value={c}>{c}</option>)}</select></div>
-                                )}
-                                {filterType === 'student' && (
-                                    <div className="flex flex-col flex-1 min-w-[200px]"><label className="text-xs font-bold text-gray-500 uppercase mb-1">Select Student</label><select value={filterStudentEmail} onChange={e=>setFilterStudentEmail(e.target.value)} className="px-3 py-2 border rounded-lg text-sm outline-none focus:border-primary">{filteredStudents.length === 0 && <option value="">No students in this class</option>}{filteredStudents.map(s => <option key={s.email} value={s.email}>{s.name} ({s.email})</option>)}</select></div>
-                                )}
-                                {filterType === 'teacher' && (
-                                    <div className="flex flex-col flex-1 min-w-[200px]"><label className="text-xs font-bold text-gray-500 uppercase mb-1">Select Faculty</label><select value={filterTeacherEmail} onChange={e=>setFilterTeacherEmail(e.target.value)} className="px-3 py-2 border rounded-lg text-sm outline-none focus:border-primary">{allTeachers.map(t => <option key={t.email} value={t.email}>{t.name} ({t.email})</option>)}</select></div>
-                                )}
-                            </div>
-
-                            <div className="fade-in">
-                                {filterType === 'class' && (
-                                    <div className="space-y-4">
-                                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-                                            <div className="bg-indigo-50 p-4 rounded-xl border border-indigo-100"><p className="text-xs text-indigo-500 font-bold uppercase">Class</p><p className="text-lg font-bold text-indigo-900">{filterClass}</p></div>
-                                            <div className="bg-indigo-50 p-4 rounded-xl border border-indigo-100"><p className="text-xs text-indigo-500 font-bold uppercase">Total Strength</p><p className="text-lg font-bold text-indigo-900">{filteredStudents.length}</p></div>
-                                            <div className="bg-green-50 p-4 rounded-xl border border-green-100"><p className="text-xs text-green-500 font-bold uppercase">Avg Attendance</p><p className="text-lg font-bold text-green-900">{filteredStudents.length ? Math.round(filteredStudents.reduce((sum, s)=>sum+s.attendance,0)/filteredStudents.length) : 0}%</p></div>
-                                            <div className="bg-purple-50 p-4 rounded-xl border border-purple-100"><p className="text-xs text-purple-500 font-bold uppercase">Class Teacher</p><p className="text-lg font-bold text-purple-900 truncate">{allTeachers.find(t=>t.classAssigned === filterClass && t.isClassTeacher)?.name || 'None'}</p></div>
-                                        </div>
-                                        <div className="overflow-x-auto border border-gray-200 rounded-xl">
-                                            <table className="w-full text-left bg-white text-sm"><thead className="bg-gray-100 border-b"><tr><th className="p-3">Student Name</th><th className="p-3">Attendance</th><th className="p-3">Latest Exam %</th></tr></thead>
-                                            <tbody>
-                                                {filteredStudents.length===0 && <tr><td colSpan="3" className="p-4 text-center text-gray-400">No students enrolled.</td></tr>}
-                                                {filteredStudents.map(s => (
-                                                    <tr key={s.email} className="border-b last:border-0 hover:bg-gray-50"><td className="p-3 font-bold text-gray-800">{s.name}</td><td className="p-3 text-green-600 font-bold">{s.attendance}%</td><td className="p-3 font-bold">{calculatePercentage(s.marks?.[EXAMS[EXAMS.length-1]] || s.marks?.[EXAMS[0]]).toFixed(1)}%</td></tr>
-                                                ))}
-                                            </tbody></table>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {filterType === 'student' && deepDiveStudent && (
-                                    <div className="space-y-6">
-                                        <div className="flex items-center space-x-4 p-4 bg-gray-50 rounded-xl border border-gray-200">
-                                            <div className="w-12 h-12 bg-primary text-white rounded-full flex items-center justify-center font-bold text-xl">{deepDiveStudent.name.charAt(0)}</div>
-                                            <div><h4 className="font-bold text-xl text-gray-900">{deepDiveStudent.name}</h4><p className="text-sm text-gray-500">{deepDiveStudent.email} • Attendance: <span className="font-bold text-green-600">{deepDiveStudent.attendance}%</span></p></div>
-                                        </div>
-                                        <h4 className="font-bold text-secondary text-lg border-b pb-2">Complete Academic Record (All Exams)</h4>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                            {EXAMS.map(exam => {
-                                                const marks = deepDiveStudent.marks?.[exam];
-                                                if(!marks || Object.keys(marks).length === 0) return (
-                                                    <div key={exam} className="border border-dashed border-gray-300 rounded-xl p-4 text-center bg-gray-50 opacity-60"><p className="font-bold text-gray-500">{exam}</p><p className="text-xs text-gray-400 mt-2">No data uploaded yet.</p></div>
-                                                );
-                                                return (
-                                                    <div key={exam} className="border border-gray-200 rounded-xl p-4 bg-white shadow-sm hover:shadow-md transition">
-                                                        <div className="flex justify-between items-center border-b pb-2 mb-3"><p className="font-bold text-primary">{exam}</p><span className="text-xs font-black bg-indigo-100 text-indigo-800 px-2 py-1 rounded">{calculatePercentage(marks).toFixed(1)}%</span></div>
-                                                        <div className="space-y-2">
-                                                            {Object.entries(marks).map(([sub, score]) => (
-                                                                <div key={sub} className="flex justify-between text-sm"><span className="text-gray-600 font-medium">{sub}</span><span className="font-bold text-gray-900">{score}/100</span></div>
-                                                            ))}
-                                                        </div>
-                                                    </div>
-                                                )
-                                            })}
-                                        </div>
-                                    </div>
-                                )}
-
-                                {filterType === 'teacher' && deepDiveTeacher && (
-                                    <div className="space-y-6">
-                                        <div className="flex items-center space-x-4 p-4 bg-gray-50 rounded-xl border border-gray-200">
-                                            <div className="w-12 h-12 bg-cyan-600 text-white rounded-full flex items-center justify-center font-bold text-xl">{deepDiveTeacher.name.charAt(0)}</div>
-                                            <div>
-                                                <h4 className="font-bold text-xl text-gray-900">{deepDiveTeacher.name}</h4>
-                                                <div className="flex space-x-2 mt-1">
-                                                    <span className="text-[10px] uppercase font-bold bg-cyan-100 text-cyan-800 px-2 py-0.5 rounded">{deepDiveTeacher.isClassTeacher ? 'Class Teacher' : 'Subject Teacher'}</span>
-                                                    <span className="text-[10px] uppercase font-bold bg-gray-200 text-gray-700 px-2 py-0.5 rounded">Domain: {deepDiveTeacher.classAssigned}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <div>
-                                            <h4 className="font-bold text-secondary text-sm uppercase tracking-wider border-b pb-2 mb-3">Assigned Timetable Slots</h4>
-                                            <div className="bg-white border border-gray-200 rounded-xl divide-y">
-                                                {db.timetable.filter(t => t.teacher === deepDiveTeacher.name).length === 0 ? <p className="p-4 text-sm text-gray-500 italic">No classes scheduled for this faculty member.</p> : 
-                                                 db.timetable.filter(t => t.teacher === deepDiveTeacher.name).map(t => (
-                                                    <div key={t.id} className="p-3 flex justify-between items-center hover:bg-gray-50 text-sm">
-                                                        <span className="font-bold text-gray-800">{t.grade}</span>
-                                                        <span className="text-gray-600">{t.subject}</span>
-                                                        <span className="font-mono text-primary font-bold">{t.time}</span>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                );
-            };
-
-            const AdminDirectory = () => {
-                const [targetClass, setTargetClass] = useState(db.classes[0]);
-                const students = Object.values(db.users).filter(u => u.role === 'student' && u.grade === targetClass);
-                const handleBlock = (email, currentStatus) => {
-                    const newStatus = currentStatus === 'active' ? 'blocked' : 'active';
-                    updateDB({...db, users: {...db.users, [email]: {...db.users[email], status: newStatus}}}); triggerToast(`User account ${newStatus}.`);
-                };
-
-                return (
-                    <div className="fade-in space-y-6">
-                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-                            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-                                <h3 className="text-xl font-bold text-secondary">Global Student Directory</h3>
-                                <select value={targetClass} onChange={e=>setTargetClass(e.target.value)} className="px-4 py-2 border border-gray-200 rounded-lg text-sm font-bold outline-none focus:border-primary">{db.classes.map(c => <option key={c} value={c}>{c}</option>)}</select>
-                            </div>
-                            <div className="overflow-x-auto">
-                                <table className="w-full text-left border-collapse min-w-[800px]">
-                                    <thead><tr className="bg-gray-50 text-gray-500 text-sm border-b"><th className="p-4 font-medium">Student</th><th className="p-4 font-medium">Parent Contact</th><th className="p-4 font-medium">Status</th><th className="p-4 font-medium text-right">Admin Actions</th></tr></thead>
-                                    <tbody className="text-sm text-gray-700">
-                                        {students.length===0 && <tr><td colSpan="4" className="p-6 text-center text-gray-400">No records found.</td></tr>}
-                                        {students.map(s => (
-                                            <tr key={s.email} className={`border-b border-gray-50 hover:bg-gray-50/50 ${s.status === 'blocked' ? 'opacity-50 bg-red-50/20' : ''}`}>
-                                                <td className="p-4"><p className="font-bold text-gray-900">{s.name}</p><p className="text-xs text-gray-400">{s.email}</p></td>
-                                                <td className="p-4"><p className="text-gray-800">{s.parentName}</p><p className="text-xs text-gray-500">{s.parentPhone}</p></td>
-                                                <td className="p-4"><span className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-full ${s.status === 'blocked' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>{s.status}</span></td>
-                                                <td className="p-4 text-right">
-                                                    <button onClick={()=>handleBlock(s.email, s.status)} className={`px-3 py-1 text-xs font-bold rounded border transition ${s.status === 'blocked' ? 'text-green-600 border-green-200 hover:bg-green-50' : 'text-red-500 border-red-200 hover:bg-red-50'}`}>{s.status === 'blocked' ? 'Unblock' : 'Block Access'}</button>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-                );
-            };
-
-            const AdminTeachers = () => {
-                const teachers = Object.values(db.users).filter(u => u.role === 'teacher');
-                const [form, setForm] = useState({ name: '', email: '', isClassTeacher: false, classAssigned: db.classes[0] });
-
-                const handleAdd = (e) => {
-                    e.preventDefault(); if(db.users[form.email.toLowerCase()]) return alert("Email exists!");
-                    const newT = { email: form.email.toLowerCase(), name: form.name, role: "teacher", isClassTeacher: form.isClassTeacher, classAssigned: form.classAssigned, status: "active" };
-                    updateDB({...db, users: {...db.users, [newT.email]: newT}}); triggerToast("Faculty member added.");
-                };
-
-                return (
-                    <div className="fade-in grid grid-cols-1 xl:grid-cols-3 gap-6">
-                        <div className="xl:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 h-fit">
-                            <h3 className="font-bold text-secondary mb-4 border-b pb-2">Add Faculty Member</h3>
-                            <form onSubmit={handleAdd} className="space-y-4">
-                                <input type="text" placeholder="Full Name" required value={form.name} onChange={e=>setForm({...form, name: e.target.value})} className="w-full text-sm px-3 py-2 border rounded focus:border-primary outline-none" />
-                                <input type="email" placeholder="Email (Login ID)" required value={form.email} onChange={e=>setForm({...form, email: e.target.value})} className="w-full text-sm px-3 py-2 border rounded focus:border-primary outline-none" />
-                                <div className="flex items-center space-x-2 py-2">
-                                    <input type="checkbox" id="ct" checked={form.isClassTeacher} onChange={e=>setForm({...form, isClassTeacher: e.target.checked})} className="w-4 h-4 text-primary rounded" />
-                                    <label htmlFor="ct" className="text-sm font-medium text-gray-700">Assign as Class Teacher</label>
-                                </div>
-                                <div>
-                                    <label className="text-xs font-bold text-gray-500 uppercase mb-1 block">Assign Class Domain</label>
-                                    <select value={form.classAssigned} onChange={e=>setForm({...form, classAssigned: e.target.value})} className="w-full text-sm px-3 py-2 border rounded outline-none focus:border-primary">
-                                        {db.classes.map(c => <option key={c} value={c}>{c}</option>)}
-                                    </select>
-                                </div>
-                                <button type="submit" className="w-full bg-primary text-white py-2 rounded font-bold hover:bg-indigo-700">Create Account</button>
-                            </form>
-                        </div>
-                        <div className="xl:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-                            <h3 className="font-bold text-secondary mb-4 border-b pb-2">Faculty Roster</h3>
-                            <div className="space-y-3">
-                                {teachers.map(t => (
-                                    <div key={t.email} className="p-4 border border-gray-100 rounded-xl bg-gray-50 flex justify-between items-center">
-                                        <div><p className="font-bold text-gray-900">{t.name}</p><p className="text-xs text-gray-500">{t.email}</p></div>
-                                        <div className="text-right">
-                                            <span className={`text-[10px] font-bold uppercase px-2 py-1 rounded border ${t.isClassTeacher ? 'bg-primary/10 text-primary border-primary/20' : 'bg-gray-200 text-gray-600 border-gray-300'}`}>{t.isClassTeacher ? 'Class Teacher' : 'Subject Teacher'}</span>
-                                            <p className="text-xs font-bold text-gray-600 mt-1 text-right">{t.classAssigned}</p>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-                );
-            };
-
-            const AdminSettings = () => {
-                const [targetUser, setTargetUser] = useState(''); const [notice, setNotice] = useState('');
-                const toggleSetting = (key) => updateDB({...db, settings: {...db.settings, [key]: !db.settings[key]}});
-                const sendDirectMessage = (e) => {
-                    e.preventDefault(); if(!db.users[targetUser]) return alert("User email not found.");
-                    updateDB({...db, notices: [{ id: Date.now(), date: "Just now", title: "Direct Message", content: notice, type: "Urgent", targetClass: "All", targetUser: targetUser }, ...db.notices]});
-                    setTargetUser(''); setNotice(''); triggerToast("Direct message delivered.");
-                };
-
-                return (
-                    <div className="fade-in grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 h-fit">
-                            <h3 className="font-bold text-secondary mb-6 border-b pb-2 flex items-center"><Icons.Toggle /><span className="ml-2">Platform Global Settings</span></h3>
-                            <div className="space-y-6">
-                                <div className="flex justify-between items-center"><div className="w-2/3"><p className="font-bold text-gray-800">Study Materials App</p><p className="text-xs text-gray-500">Allow teachers to share PDFs/Docs.</p></div>
-                                    <div className="relative inline-block w-12 align-middle select-none"><input type="checkbox" checked={db.settings.enableMaterials} onChange={()=>toggleSetting('enableMaterials')} className="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 border-gray-300 appearance-none cursor-pointer transition-transform duration-200 ease-in-out"/><label className={`toggle-label block overflow-hidden h-6 rounded-full cursor-pointer transition-colors ${db.settings.enableMaterials ? 'bg-primary' : 'bg-gray-300'}`}></label></div>
-                                </div>
-                                <div className="flex justify-between items-center"><div className="w-2/3"><p className="font-bold text-gray-800">Enable Video Library</p><p className="text-xs text-gray-500">Allows teachers to upload embedded videos.</p></div>
-                                    <div className="relative inline-block w-12 align-middle select-none"><input type="checkbox" checked={db.settings.enableVideos} onChange={()=>toggleSetting('enableVideos')} className="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 border-gray-300 appearance-none cursor-pointer transition-transform duration-200 ease-in-out"/><label className={`toggle-label block overflow-hidden h-6 rounded-full cursor-pointer transition-colors ${db.settings.enableVideos ? 'bg-primary' : 'bg-gray-300'}`}></label></div>
-                                </div>
-                                <div className="flex justify-between items-center"><div className="w-2/3"><p className="font-bold text-gray-800">Enable Leave Requests</p><p className="text-xs text-gray-500">Enable student leave system.</p></div>
-                                    <div className="relative inline-block w-12 align-middle select-none"><input type="checkbox" checked={db.settings.enableLeaves} onChange={()=>toggleSetting('enableLeaves')} className="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 border-gray-300 appearance-none cursor-pointer transition-transform duration-200 ease-in-out"/><label className={`toggle-label block overflow-hidden h-6 rounded-full cursor-pointer transition-colors ${db.settings.enableLeaves ? 'bg-primary' : 'bg-gray-300'}`}></label></div>
-                                </div>
-                                <div className="flex justify-between items-center"><div className="w-2/3"><p className="font-bold text-gray-800">Global Notice Board</p><p className="text-xs text-gray-500">Toggle the notice board widget on student dashboards.</p></div>
-                                    <div className="relative inline-block w-12 align-middle select-none"><input type="checkbox" checked={db.settings.enableNotices} onChange={()=>toggleSetting('enableNotices')} className="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 border-gray-300 appearance-none cursor-pointer transition-transform duration-200 ease-in-out"/><label className={`toggle-label block overflow-hidden h-6 rounded-full cursor-pointer transition-colors ${db.settings.enableNotices ? 'bg-primary' : 'bg-gray-300'}`}></label></div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
-                            <h3 className="font-bold text-red-600 mb-4 border-b pb-2 flex items-center"><Icons.Bell /><span className="ml-2">Direct User Intercom</span></h3>
-                            <form onSubmit={sendDirectMessage} className="space-y-4">
-                                <p className="text-sm text-gray-500">Send an urgent, direct alert that appears pinned at the top of a specific user's dashboard.</p>
-                                <input type="email" placeholder="Target User Email (e.g. student10@school.com)" required value={targetUser} onChange={e=>setTargetUser(e.target.value)} className="w-full text-sm px-3 py-2 border rounded focus:border-red-500 outline-none" />
-                                <textarea placeholder="Message content..." required value={notice} onChange={e=>setNotice(e.target.value)} rows="3" className="w-full text-sm px-3 py-2 border rounded focus:border-red-500 outline-none resize-none"></textarea>
-                                <button type="submit" className="w-full bg-red-500 text-white py-2 rounded font-bold hover:bg-red-600">Dispatch Intercom Message</button>
-                            </form>
-                        </div>
-                    </div>
-                );
-            };
-
-            // --- Navigation Logic ---
-            if (view === 'landing') return <LandingPage onNavigate={setView} db={db} />;
-            if (view === 'login') return <LoginPage onLogin={handleLogin} db={db} />;
-            
-            let navItems = [];
-            if (user?.role === 'student') {
-                navItems.push({ id: 'home', label: 'My Dashboard', icon: <Icons.Calendar /> });
-                if(db.settings.enableMaterials) navItems.push({ id: 'materials', label: 'Study Materials', icon: <Icons.Folder /> });
-                if(db.settings.enableVideos) navItems.push({ id: 'videos', label: 'My Class Videos', icon: <Icons.Video /> });
-                if(db.settings.enableLeaves) navItems.push({ id: 'leave', label: 'Leave Requests', icon: <Icons.FileText /> });
-            } else if (user?.role === 'teacher') {
-                navItems.push({ id: 'home', label: 'Gradebook', icon: <Icons.Edit /> });
-                navItems.push({ id: 'attendance', label: 'Live Attendance', icon: <Icons.ClipboardCheck /> });
-                if (user.isClassTeacher) {
-                    if(db.settings.enableLeaves) navItems.push({ id: 'leaves', label: 'Leave Approvals', icon: <Icons.FileText /> });
-                    navItems.push({ id: 'timetable', label: 'Timetable Manager', icon: <Icons.Calendar /> });
-                }
-                if(db.settings.enableVideos || db.settings.enableNotices || db.settings.enableMaterials) navItems.push({ id: 'content', label: 'Publisher Tools', icon: <Icons.BookOpen /> });
-            } else if (user?.role === 'admin') {
-                navItems = [
-                    { id: 'home', label: 'Principal Dashboard', icon: <Icons.Chart /> },
-                    { id: 'directory', label: 'Global Directory', icon: <Icons.Users /> },
-                    { id: 'teachers', label: 'Faculty Management', icon: <Icons.Edit /> },
-                    { id: 'settings', label: 'Platform Settings', icon: <Icons.Toggle /> }
-                ];
-            }
-
-            return (
-                <div className="min-h-screen bg-background flex flex-col md:flex-row relative">
-                    {toastMessage && <Toast message={toastMessage} onClose={() => setToastMessage(null)} />}
-                    <div className="md:hidden bg-white border-b border-gray-200 p-4 flex justify-between items-center sticky top-0 z-40">
-                        <div className="flex items-center space-x-2 text-primary font-bold"><Icons.GraduationCap /> <span className="truncate">{db.name}</span></div>
-                        <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="text-gray-600"><Icons.Menu /></button>
-                    </div>
-                    {mobileMenuOpen && <div className="md:hidden fixed inset-0 bg-black/50 z-40 backdrop-blur-sm" onClick={()=>setMobileMenuOpen(false)}></div>}
-                    <aside className={`w-64 bg-white border-r border-gray-200 flex flex-col fixed h-full z-50 shadow-2xl md:shadow-sm transition-transform duration-300 ease-in-out ${mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
-                        <div className="p-6 hidden md:flex items-center space-x-2 text-primary font-bold text-xl border-b border-gray-50"><Icons.GraduationCap /> <span className="truncate">{db.name}</span></div>
-                        <div className="p-6 flex items-center space-x-3 bg-gray-50/50 border-b md:border-0 border-gray-100">
-                            <div className={`w-10 h-10 rounded-full flex items-center justify-center text-white font-bold shadow-inner ${user?.role === 'admin' ? 'bg-purple-600' : 'bg-primary'}`}>{user?.name.charAt(0)}</div>
-                            <div className="overflow-hidden"><div className="font-bold text-gray-800 text-sm truncate">{user?.name}</div><div className="text-xs text-primary font-medium uppercase tracking-wider">{user?.role}</div></div>
-                        </div>
-                        <nav className="flex-1 px-4 py-6 space-y-2 overflow-y-auto">
-                            {navItems.map(item => (
-                                <button key={item.id} onClick={() => navClick(item.id)} className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-sm font-bold transition ${activeTab === item.id ? (user?.role === 'admin' ? 'bg-purple-600 text-white' : 'bg-primary text-white') : 'text-gray-500 hover:bg-gray-100 hover:text-gray-900'}`}>
-                                    {item.icon} <span>{item.label}</span>
-                                </button>
-                            ))}
-                        </nav>
-                        <div className="p-4 mt-auto border-t border-gray-100"><button onClick={handleLogout} className="w-full flex items-center justify-center space-x-2 px-4 py-3 rounded-xl text-sm font-bold text-red-500 bg-red-50 hover:bg-red-100 transition"><Icons.LogOut /> <span>Secure Logout</span></button></div>
-                    </aside>
-                    <main className="flex-1 md:ml-64 p-4 md:p-8 overflow-y-auto">
-                        <div className="hidden md:flex justify-between items-center mb-8">
-                            <div><h1 className="text-3xl font-extrabold text-secondary capitalize">{activeTab.replace('-', ' ')}</h1><p className="text-gray-500 text-sm mt-1">{new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p></div>
-                        </div>
-                        
-                        {user?.role === 'student' && activeTab === 'home' && <StudentHome />}
-                        {user?.role === 'student' && activeTab === 'materials' && <StudentMaterials />}
-                        {user?.role === 'student' && activeTab === 'videos' && <StudentVideos />}
-                        {user?.role === 'student' && activeTab === 'leave' && <StudentLeaveManagement />}
-                        
-                        {user?.role === 'teacher' && activeTab === 'home' && <TeacherGradebook />}
-                        {user?.role === 'teacher' && activeTab === 'attendance' && <TeacherAttendance />}
-                        {user?.role === 'teacher' && activeTab === 'leaves' && user.isClassTeacher && <TeacherLeaveApproval />}
-                        {user?.role === 'teacher' && activeTab === 'timetable' && user.isClassTeacher && <TeacherTimetable />}
-                        {user?.role === 'teacher' && activeTab === 'content' && <TeacherNoticesAndVideos />}
-
-                        {user?.role === 'admin' && activeTab === 'home' && <AdminDashboard />}
-                        {user?.role === 'admin' && activeTab === 'directory' && <AdminDirectory />}
-                        {user?.role === 'admin' && activeTab === 'teachers' && <AdminTeachers />}
-                        {user?.role === 'admin' && activeTab === 'settings' && <AdminSettings />}
-                    </main>
-                </div>
-            );
+        const submit = async () => {
+          const p = periods.find(x => x.ID === pId) || { Time: "Morning", Subject: "General" };
+          const res = await apiCall("submitAttendance", { grade: user.grade, period: p.Time, subject: p.Subject, markedBy: user.name, records: students.map(s => ({ email: s.email, name: s.name, present: !!pMap[s.email] })) });
+          setAlerts(res.alerts || []); await syncData(true); showToast("Attendance Synced", `${res.alertsCount} absence alert(s) logged & emailed.`);
         };
 
-        const root = ReactDOM.createRoot(document.getElementById('root'));
-        root.render(<App />);
-    </script>
+        return (
+          <div className="max-w-3xl mx-auto bg-white p-6 rounded-2xl border shadow-sm space-y-4 fade-in">
+            <div className="flex justify-between items-center border-b pb-3">
+              <h3 className="font-bold">Period Attendance ({user.grade})</h3>
+              <select value={pId} onChange={e => setPId(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold text-primary">{periods.length === 0 && <option value="">General Roll Call</option>}{periods.map(p => <option key={p.ID} value={p.ID}>{p.Time} — {p.Subject}</option>)}</select>
+            </div>
+            {students.map(s => {
+              const onLeave = db.leaves.some(l => l.StudentEmail === s.email && String(l.Date).slice(0, 10) === today && l.Status === "Approved");
+              const isP = !!pMap[s.email];
+              return (
+                <div key={s.email} className={`p-3.5 rounded-xl border flex justify-between items-center ${onLeave ? "bg-amber-50 border-amber-200" : isP ? "bg-white" : "bg-red-50 border-red-200"}`}>
+                  <div><p className="font-bold text-sm">{s.name}</p>{onLeave && <span className="text-[10px] font-bold uppercase text-amber-700">Approved Leave (Excused)</span>}</div>
+                  {onLeave ? <span className="text-xs font-bold text-amber-700">Excused</span> : <button onClick={() => setPMap({ ...pMap, [s.email]: !isP })} className={`px-4 py-1.5 rounded-xl text-xs font-bold text-white ${isP ? "bg-emerald-600" : "bg-red-600"}`}>{isP ? "Present" : "Absent"}</button>}
+                </div>
+              );
+            })}
+            <button onClick={submit} className="w-full py-3.5 rounded-xl bg-primary text-white font-bold text-sm">Save Attendance & Notify Parents</button>
+            {alerts.length > 0 && <div className="p-4 rounded-xl bg-red-50 border border-red-200 space-y-2">{alerts.map((a, i) => <div key={i} className="flex justify-between items-center bg-white p-2.5 rounded-lg border text-xs"><span><b>{a.studentName}</b> → {a.parentName} ({a.status})</span>{a.waLink && <a href={a.waLink} target="_blank" rel="noreferrer" className="px-3 py-1 rounded bg-emerald-600 text-white font-bold">Send WA</a>}</div>)}</div>}
+          </div>
+        );
+      };
+
+      const TeacherOps = () => {
+        const [tt, setTt] = useState({ grade: user.grade, time: "", subject: "", teacher: user.name });
+        const [nt, setNt] = useState({ title: "", content: "", type: "Info", targetClass: "All", imageUrl: "" });
+        const [vd, setVd] = useState({ title: "", subject: "", targetClass: user.grade, url: "" });
+        const [mt, setMt] = useState({ title: "", subject: "", targetClass: user.grade, fileType: "PDF", url: "" });
+        const [ln, setLn] = useState({});
+
+        const go = async (act, pl, msg) => { await apiCall(act, pl); await syncData(true); showToast("Saved", msg); };
+        return (
+          <div className="space-y-6 fade-in">
+            {user.isClassTeacher && flagOn("enableLeaves") && (
+              <div className="bg-white p-5 rounded-2xl border shadow-sm space-y-3">
+                <h3 className="font-bold">Leave Approvals ({user.grade})</h3>
+                {db.leaves.filter(l => l.Class === user.grade).map(l => (
+                  <div key={l.ID} className="p-3.5 rounded-xl bg-slate-50 border flex flex-col md:flex-row justify-between gap-3">
+                    <div><p className="font-bold text-sm">{l.StudentName} ({String(l.Date).slice(0, 10)}) — <span className="text-primary">{l.Status}</span></p><p className="text-xs text-slate-600">{l.Reason}</p></div>
+                    <div className="flex flex-wrap gap-2">
+                      <input placeholder="Note..." value={ln[l.ID] || ""} onChange={e => setLn({ ...ln, [l.ID]: e.target.value })} className="px-2.5 py-1.5 rounded-lg border text-xs bg-white" />
+                      <button onClick={() => go("updateLeave", { id: l.ID, status: "Approved", note: ln[l.ID] || "" }, "Leave Approved")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Approve</button>
+                      <button onClick={() => go("updateLeave", { id: l.ID, status: "Denied", note: ln[l.ID] || "" }, "Leave Denied")} className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">Deny</button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <form onSubmit={e => { e.preventDefault(); go("addNotice", nt, "Notice published."); setNt({ title: "", content: "", type: "Info", targetClass: "All", imageUrl: "" }); }} className="bg-white p-5 rounded-2xl border shadow-sm space-y-2.5">
+                <h3 className="font-bold">Publish VarthaBox Notice</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={nt.targetClass} onChange={e => setNt({ ...nt, targetClass: e.target.value })} className="px-3 py-2 rounded-lg border text-xs"><option value="All">All Classes</option>{db.classes.map(c => <option key={c} value={c}>{c}</option>)}</select>
+                  <select value={nt.type} onChange={e => setNt({ ...nt, type: e.target.value })} className="px-3 py-2 rounded-lg border text-xs"><option>Info</option><option>Urgent</option><option>Event</option></select>
+                </div>
+                <input required placeholder="Title" value={nt.title} onChange={e => setNt({ ...nt, title: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <textarea required rows="3" placeholder="Notice content..." value={nt.content} onChange={e => setNt({ ...nt, content: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <input placeholder="Optional Photo URL" value={nt.imageUrl} onChange={e => setNt({ ...nt, imageUrl: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <button type="submit" className="w-full bg-primary text-white py-2.5 rounded-xl text-xs font-bold">Publish Notice</button>
+              </form>
+
+              <form onSubmit={e => { e.preventDefault(); go("addMaterial", { ...mt, teacher: user.name }, "Material added."); setMt({ ...mt, title: "", subject: "", url: "" }); }} className="bg-white p-5 rounded-2xl border shadow-sm space-y-2.5">
+                <h3 className="font-bold">Share Study Material (Drive/PDF Link)</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={mt.targetClass} onChange={e => setMt({ ...mt, targetClass: e.target.value })} className="px-3 py-2 rounded-lg border text-xs">{db.classes.map(c => <option key={c} value={c}>{c}</option>)}</select>
+                  <input required placeholder="Subject" value={mt.subject} onChange={e => setMt({ ...mt, subject: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                </div>
+                <input required placeholder="Title" value={mt.title} onChange={e => setMt({ ...mt, title: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <input required type="url" placeholder="Google Drive / PDF URL" value={mt.url} onChange={e => setMt({ ...mt, url: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <button type="submit" className="w-full bg-secondary text-white py-2.5 rounded-xl text-xs font-bold">Publish Material</button>
+              </form>
+
+              <form onSubmit={e => { e.preventDefault(); const emb = getYoutubeEmbed(vd.url); if (!emb) return showToast("Error", "Invalid YouTube URL"); go("addVideo", { ...vd, teacher: user.name, url: emb }, "Video embedded."); setVd({ ...vd, title: "", subject: "", url: "" }); }} className="bg-white p-5 rounded-2xl border shadow-sm space-y-2.5">
+                <h3 className="font-bold">Embed YouTube Lecture</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={vd.targetClass} onChange={e => setVd({ ...vd, targetClass: e.target.value })} className="px-3 py-2 rounded-lg border text-xs">{db.classes.map(c => <option key={c} value={c}>{c}</option>)}</select>
+                  <input required placeholder="Subject" value={vd.subject} onChange={e => setVd({ ...vd, subject: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                </div>
+                <input required placeholder="Lecture Title" value={vd.title} onChange={e => setVd({ ...vd, title: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <input required type="url" placeholder="YouTube URL" value={vd.url} onChange={e => setVd({ ...vd, url: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <button type="submit" className="w-full bg-red-600 text-white py-2.5 rounded-xl text-xs font-bold">Embed Video</button>
+              </form>
+
+              {user.isClassTeacher && (
+                <div className="bg-white p-5 rounded-2xl border shadow-sm space-y-2.5">
+                  <h3 className="font-bold">Timetable Manager</h3>
+                  <form onSubmit={e => { e.preventDefault(); go("addTimetable", tt, "Period added."); setTt({ ...tt, time: "", subject: "" }); }} className="grid grid-cols-2 gap-2">
+                    <input required placeholder="Time (09:00 AM)" value={tt.time} onChange={e => setTt({ ...tt, time: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                    <input required placeholder="Subject" value={tt.subject} onChange={e => setTt({ ...tt, subject: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                    <input required placeholder="Teacher" value={tt.teacher} onChange={e => setTt({ ...tt, teacher: e.target.value })} className="col-span-2 px-3 py-2 rounded-lg border text-xs" />
+                    <button type="submit" className="col-span-2 bg-primary text-white py-2 rounded-xl text-xs font-bold">Add Period</button>
+                  </form>
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto pt-1">
+                    {db.timetable.filter(t => t.Class === user.grade).map(t => (
+                      <div key={t.ID} className="flex justify-between text-xs bg-slate-50 px-3 py-2 rounded-lg"><span><b>{t.Time}</b> • {t.Subject}</span><button onClick={() => go("deleteRow", { sheetName: "Timetable", id: t.ID }, "Removed")} className="text-red-500 font-bold">Delete</button></div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      };
+
+      // --- ADMIN & SUPER ADMIN VIEWS ---
+      const AdminHome = () => {
+        const students = db.users.filter(u => u.role === "student"), teachers = db.users.filter(u => u.role === "teacher");
+        const liveBuses = db.buses.filter(b => b.ActiveStatus === "LIVE").length;
+        const avgAtt = students.length ? Math.round(students.reduce((a, b) => a + b.attendance, 0) / students.length) : 100;
+        const [fClass, setFClass] = useState(db.classes[0] || "10th Standard"), [fSt, setFSt] = useState("");
+        const classSt = students.filter(s => s.grade === fClass);
+        const st = students.find(s => s.email === fSt) || classSt[0];
+
+        return (
+          <div className="space-y-6 fade-in">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white p-5 rounded-2xl border shadow-sm"><p className="text-[11px] font-bold text-slate-400 uppercase">Students</p><p className="text-3xl font-black mt-1">{students.length}</p></div>
+              <div className="bg-white p-5 rounded-2xl border shadow-sm"><p className="text-[11px] font-bold text-slate-400 uppercase">Faculty</p><p className="text-3xl font-black mt-1">{teachers.length}</p></div>
+              <div className="bg-white p-5 rounded-2xl border shadow-sm"><p className="text-[11px] font-bold text-slate-400 uppercase">Avg Attendance</p><p className="text-3xl font-black text-emerald-600 mt-1">{avgAtt}%</p></div>
+              <div className="bg-white p-5 rounded-2xl border shadow-sm"><p className="text-[11px] font-bold text-slate-400 uppercase">Live Buses</p><p className="text-3xl font-black text-primary mt-1">{liveBuses} / {db.buses.length}</p></div>
+            </div>
+
+            <div className="bg-white p-6 rounded-2xl border shadow-sm space-y-4">
+              <div className="flex flex-wrap justify-between items-center gap-3 border-b pb-3">
+                <h3 className="font-bold">Deep Dive Student & Exam Inspector</h3>
+                <div className="flex gap-2">
+                  <select value={fClass} onChange={e => { setFClass(e.target.value); setFSt(""); }} className="px-3 py-1.5 rounded-lg border text-xs font-bold">{db.classes.map(c => <option key={c} value={c}>{c}</option>)}</select>
+                  <select value={st?.email || ""} onChange={e => setFSt(e.target.value)} className="px-3 py-1.5 rounded-lg border text-xs font-bold">{classSt.map(s => <option key={s.email} value={s.email}>{s.name}</option>)}</select>
+                </div>
+              </div>
+              {st ? (
+                <div className="space-y-4">
+                  <div className="bg-slate-50 p-4 rounded-xl text-xs flex flex-wrap justify-between items-center">
+                    <div><p className="font-black text-base">{st.name}</p><p className="text-slate-500">{st.email} • Parent: {st.parentName} ({st.parentPhone})</p></div>
+                    <div className="flex gap-2 mt-2 sm:mt-0"><span className="px-3 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold">Att: {st.attendance}%</span><span className="px-3 py-1 rounded-lg bg-indigo-100 text-primary font-bold">Bus: {st.assignedBus || "None"}</span></div>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {EXAMS.map(ex => {
+                      const r = db.marks.find(m => m.StudentEmail === st.email && m.Exam === ex);
+                      return <div key={ex} className={`p-3.5 rounded-xl border text-xs ${r ? "bg-white" : "bg-slate-50 border-dashed opacity-60"}`}><div className="flex justify-between font-bold mb-1"><span className="text-primary">{ex}</span><span>{r ? `${r.Percentage}%` : "Pending"}</span></div><p className="text-slate-600">{r?.SubjectSummary || "No marks"}</p>{r?.TeacherNote && <p className="text-amber-700 mt-1 italic">"{r.TeacherNote}"</p>}</div>;
+                    })}
+                  </div>
+                </div>
+              ) : <p className="text-xs text-slate-400">No students in {fClass}.</p>}
+            </div>
+          </div>
+        );
+      };
+
+      const AdminLogs = () => {
+        const [busy, setBusy] = useState(false);
+        const runWeekly = async () => { setBusy(true); try { const r = await apiCall("triggerWeeklyReports"); await syncData(true); showToast("Reports Sent", `Dispatched ${r.sentCount} report(s).`); } catch (e) { showToast("Error", e.message); } finally { setBusy(false); } };
+        return (
+          <div className="space-y-5 fade-in">
+            <div className="bg-secondary text-white p-6 rounded-2xl flex flex-col sm:flex-row justify-between sm:items-center gap-4">
+              <div><h2 className="text-lg font-black">Automated Reports & Parent Communication Logs</h2><p className="text-xs text-slate-300">School Admin WhatsApp: +{db.settings.schoolAdminWhatsApp || "Not set"}</p></div>
+              <button onClick={runWeekly} disabled={busy} className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 font-bold text-xs">{busy ? "Sending..." : "▶ Trigger Weekly Reports Now"}</button>
+            </div>
+            <div className="bg-white rounded-2xl border shadow-sm overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[820px]">
+                <thead className="bg-slate-50 border-b text-slate-500"><tr><th className="p-3.5">Time</th><th className="p-3.5">Category</th><th className="p-3.5">Recipient</th><th className="p-3.5">Message</th><th className="p-3.5">Status</th><th className="p-3.5 text-right">WhatsApp</th></tr></thead>
+                <tbody>
+                  {db.logs.map(l => {
+                    const wa = makeWaLink(l.RecipientPhone, l.Message);
+                    return <tr key={l.ID} className="border-b last:border-0"><td className="p-3.5 whitespace-nowrap text-slate-500">{l.Timestamp}</td><td className="p-3.5"><span className="px-2 py-0.5 rounded bg-indigo-50 text-primary font-bold">{l.Category}</span></td><td className="p-3.5 font-semibold">{l.RecipientName}<div className="text-[10px] text-slate-400">{l.RecipientPhone}</div></td><td className="p-3.5 max-w-xs truncate" title={l.Message}>{l.Message}</td><td className="p-3.5 font-bold text-emerald-700">{l.Status}</td><td className="p-3.5 text-right">{wa && <a href={wa} target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Send</a>}</td></tr>;
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      };
+
+      const AdminStaffAndBuses = () => {
+        const [uF, setUF] = useState({ name: "", email: "", password: "staff123", role: "teacher", grade: db.classes[0] || "10th Standard", isClassTeacher: false, parentName: "", parentPhone: "", parentEmail: "", assignedBus: "" });
+        const [bF, setBF] = useState({ busNumber: "", routeName: "", stops: "", driverEmail: "", driverName: "", driverPhone: "" });
+
+        const addU = async (e) => { e.preventDefault(); await apiCall("addUser", uF); setUF({ ...uF, name: "", email: "" }); await syncData(true); showToast("Account Created", "Added to Users sheet."); };
+        const addB = async (e) => { e.preventDefault(); await apiCall("addBusRoute", bF); setBF({ busNumber: "", routeName: "", stops: "", driverEmail: "", driverName: "", driverPhone: "" }); await syncData(true); showToast("Route Added", "Added to Bus_Routes sheet."); };
+        const toggleBlk = async (email) => { await apiCall("toggleUserStatus", { email }); await syncData(true); };
+
+        return (
+          <div className="space-y-6 fade-in">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <form onSubmit={addU} className="bg-white p-5 rounded-2xl border shadow-sm space-y-3">
+                <h3 className="font-bold">Add Teacher, Student, Driver, or Admin</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <select value={uF.role} onChange={e => setUF({ ...uF, role: e.target.value })} className="px-3 py-2 rounded-lg border text-xs font-bold"><option value="teacher">Teacher</option><option value="student">Student</option><option value="driver">Bus Driver</option><option value="admin">School Admin</option></select>
+                  <select value={uF.grade} onChange={e => setUF({ ...uF, grade: e.target.value })} className="px-3 py-2 rounded-lg border text-xs">{db.classes.map(c => <option key={c} value={c}>{c}</option>)}<option value="Transport">Transport</option><option value="All">All</option></select>
+                </div>
+                <input required placeholder="Full Name" value={uF.name} onChange={e => setUF({ ...uF, name: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <div className="grid grid-cols-2 gap-2">
+                  <input required type="email" placeholder="Login Email" value={uF.email} onChange={e => setUF({ ...uF, email: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                  <input required placeholder="Password" value={uF.password} onChange={e => setUF({ ...uF, password: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                </div>
+                {uF.role === "teacher" && <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={uF.isClassTeacher} onChange={e => setUF({ ...uF, isClassTeacher: e.target.checked })} /> Class Teacher (can approve leaves & edit timetable)</label>}
+                {uF.role === "student" && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <input placeholder="Parent Name" value={uF.parentName} onChange={e => setUF({ ...uF, parentName: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                    <input placeholder="Parent WhatsApp" value={uF.parentPhone} onChange={e => setUF({ ...uF, parentPhone: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                    <input type="email" placeholder="Parent Email" value={uF.parentEmail} onChange={e => setUF({ ...uF, parentEmail: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                    <select value={uF.assignedBus} onChange={e => setUF({ ...uF, assignedBus: e.target.value })} className="px-3 py-2 rounded-lg border text-xs"><option value="">No Bus</option>{db.buses.map(b => <option key={b.BusID} value={b.BusID}>{b.BusNumber}</option>)}</select>
+                  </div>
+                )}
+                {uF.role === "driver" && <select value={uF.assignedBus} onChange={e => setUF({ ...uF, assignedBus: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs"><option value="">Assign Bus</option>{db.buses.map(b => <option key={b.BusID} value={b.BusID}>{b.BusNumber}</option>)}</select>}
+                <button type="submit" className="w-full bg-primary text-white py-2.5 rounded-xl text-xs font-bold">Save Account</button>
+              </form>
+
+              <form onSubmit={addB} className="bg-white p-5 rounded-2xl border shadow-sm space-y-3">
+                <h3 className="font-bold">Add School Bus Route & Driver</h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <input required placeholder="Bus Number (KA-22-F-1042)" value={bF.busNumber} onChange={e => setBF({ ...bF, busNumber: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                  <input required placeholder="Route Name" value={bF.routeName} onChange={e => setBF({ ...bF, routeName: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                </div>
+                <textarea required rows="2" placeholder="Stops & Timings..." value={bF.stops} onChange={e => setBF({ ...bF, stops: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <div className="grid grid-cols-3 gap-2">
+                  <input required placeholder="Driver Name" value={bF.driverName} onChange={e => setBF({ ...bF, driverName: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                  <input required placeholder="Driver Phone" value={bF.driverPhone} onChange={e => setBF({ ...bF, driverPhone: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                  <input required type="email" placeholder="Driver Email" value={bF.driverEmail} onChange={e => setBF({ ...bF, driverEmail: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
+                </div>
+                <button type="submit" className="w-full bg-secondary text-white py-2.5 rounded-xl text-xs font-bold">Add Bus Route</button>
+              </form>
+            </div>
+
+            <div className="bg-white rounded-2xl border shadow-sm overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[700px]">
+                <thead className="bg-slate-50 border-b text-slate-500"><tr><th className="p-3.5">User</th><th className="p-3.5">Role & Class</th><th className="p-3.5">Bus</th><th className="p-3.5">Status</th><th className="p-3.5 text-right">Action</th></tr></thead>
+                <tbody>
+                  {db.users.filter(u => u.role !== "superadmin").map(u => (
+                    <tr key={u.email} className="border-b last:border-0">
+                      <td className="p-3.5"><p className="font-bold">{u.name}</p><p className="text-slate-400">{u.email}</p></td>
+                      <td className="p-3.5 uppercase font-bold text-primary">{u.role} {u.isClassTeacher ? "(CT)" : ""} • {u.grade}</td>
+                      <td className="p-3.5">{u.assignedBus || "—"}</td>
+                      <td className="p-3.5"><span className={`px-2 py-0.5 rounded-full font-bold uppercase text-[10px] ${u.status === "blocked" ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700"}`}>{u.status}</span></td>
+                      <td className="p-3.5 text-right"><button onClick={() => toggleBlk(u.email)} className="px-3 py-1 rounded-lg border font-bold">{u.status === "blocked" ? "Unblock" : "Block"}</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      };
+
+      const AdminSettings = () => {
+        const isSuper = user.role === "superadmin";
+        const [f, setF] = useState({
+          schoolName: db.settings.schoolName || "", schoolAdminWhatsApp: db.settings.schoolAdminWhatsApp || "",
+          whatsappBridgeUrl: db.settings.whatsappBridgeUrl || "", whatsappBridgeSecret: db.settings.whatsappBridgeSecret || ""
+        });
+        const [dmU, setDmU] = useState(""), [dmT, setDmT] = useState("");
+
+        const toggleMod = async (k) => {
+          if (!isSuper) return showToast("Provider Lock", "Only the BADOZA Super Admin account can toggle SaaS subscription modules.");
+          const next = flagOn(k) ? "false" : "true";
+          await apiCall("updateSettings", { updates: { [k]: next } }); await syncData(true);
+          showToast("Module Updated", `${k} → ${next.toUpperCase()}`);
+        };
+        const saveCfg = async (e) => { e.preventDefault(); await apiCall("updateSettings", { updates: f }); await syncData(true); showToast("Saved", "School & WhatsApp settings updated."); };
+        const sendDm = async (e) => { e.preventDefault(); await apiCall("addNotice", { title: "Urgent Alert", content: dmT, type: "Urgent", targetClass: "All", targetUser: dmU }); setDmU(""); setDmT(""); await syncData(true); showToast("Sent", "Pinned to user dashboard."); };
+
+        const mods = [
+          ["enableBusTracking", "Live GPS Bus Tracking & Boarding", "SaaS Add-On: Enables live bus map, driver GPS, and boarding alerts."],
+          ["enableMaterials", "Study Materials Library", "Allows teachers to share PDF/Drive links."],
+          ["enableVideos", "Video Lectures", "Allows class-specific YouTube lectures."],
+          ["enableLeaves", "Digital Leave Requests", "Student leave application & teacher approval."],
+          ["enableNotices", "VarthaBox Campus Feed", "Noticeboard with photo updates & WhatsApp share."]
+        ];
+
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 fade-in">
+            <div className="bg-white p-6 rounded-2xl border shadow-sm space-y-4">
+              <div className="flex justify-between items-center border-b pb-3"><h3 className="font-bold">SaaS Provider Toggles</h3><span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-full bg-purple-100 text-purple-800">{isSuper ? "Super Admin Unlocked" : "Locked to Provider"}</span></div>
+              {mods.map(([k, l, d]) => (
+                <div key={k} className="flex items-center justify-between gap-4 p-3 rounded-xl bg-slate-50 border">
+                  <div><p className="font-bold text-sm">{l}</p><p className="text-xs text-slate-500">{d}</p></div>
+                  <button onClick={() => toggleMod(k)} className={`px-4 py-2 rounded-xl text-xs font-black ${flagOn(k) ? "bg-emerald-600 text-white" : "bg-slate-300 text-slate-700"}`}>{flagOn(k) ? "ON" : "OFF"}</button>
+                </div>
+              ))}
+            </div>
+            <div className="space-y-6">
+              <form onSubmit={saveCfg} className="bg-white p-6 rounded-2xl border shadow-sm space-y-3">
+                <h3 className="font-bold border-b pb-2">Branding & Single Admin WhatsApp</h3>
+                <input placeholder="School Name" value={f.schoolName} onChange={e => setF({ ...f, schoolName: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <input placeholder="School Admin WhatsApp (91xxxxxxxxxx)" value={f.schoolAdminWhatsApp} onChange={e => setF({ ...f, schoolAdminWhatsApp: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <input placeholder="Optional Auto-WhatsApp Bridge URL (Render /send)" value={f.whatsappBridgeUrl} onChange={e => setF({ ...f, whatsappBridgeUrl: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <input placeholder="Optional Bridge Secret" value={f.whatsappBridgeSecret} onChange={e => setF({ ...f, whatsappBridgeSecret: e.target.value })} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <button type="submit" className="w-full bg-primary text-white py-2.5 rounded-xl text-xs font-bold">Save Configuration</button>
+              </form>
+              <form onSubmit={sendDm} className="bg-white p-6 rounded-2xl border shadow-sm space-y-3">
+                <h3 className="font-bold text-red-600 border-b pb-2">Direct User Intercom</h3>
+                <input required type="email" placeholder="Target User Email" value={dmU} onChange={e => setDmU(e.target.value)} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <textarea required rows="2" placeholder="Urgent alert message..." value={dmT} onChange={e => setDmT(e.target.value)} className="w-full px-3 py-2 rounded-lg border text-xs" />
+                <button type="submit" className="w-full bg-red-600 text-white py-2.5 rounded-xl text-xs font-bold">Send Direct Alert</button>
+              </form>
+            </div>
+          </div>
+        );
+      };
+
+      if (view === "landing") return <LandingPage onStart={() => setView("login")} settings={db.settings} />;
+      if (view === "login") return <LoginPage onLoggedIn={handleLoggedIn} onBack={() => setView("landing")} schoolName={db.settings.schoolName} />;
+
+      let nav = [];
+      if (user?.role === "student") {
+        nav.push(["home", "My Dashboard", "📊"]);
+        if (flagOn("enableBusTracking")) nav.push(["bus", "Live Bus Tracking", "🚌"]);
+        if (flagOn("enableMaterials")) nav.push(["materials", "Study Materials", "📁"]);
+        if (flagOn("enableVideos")) nav.push(["videos", "Class Videos", "🎥"]);
+        if (flagOn("enableLeaves")) nav.push(["leaves", "Leave Requests", "📝"]);
+      } else if (user?.role === "teacher") {
+        nav.push(["home", "Gradebook & Notes", "✍️"], ["attendance", "Take Attendance", "✅"], ["ops", "Content & Approvals", "📚"]);
+        if (flagOn("enableBusTracking")) nav.push(["bus", "Live Bus Map", "🚌"]);
+      } else if (user?.role === "driver") {
+        nav.push(["home", "Live Route & GPS", "🚌"]);
+      } else if (user?.role === "admin" || user?.role === "superadmin") {
+        nav.push(["home", "Executive Dashboard", "📈"], ["logs", "Reports & WA Logs", "📨"], ["staff", "Users & Bus Routes", "👥"]);
+        if (flagOn("enableBusTracking")) nav.push(["bus", "Live Fleet Map", "🚌"]);
+        nav.push(["settings", "SaaS & Settings", "⚙️"]);
+      }
+
+      return (
+        <div className="min-h-screen flex flex-col md:flex-row bg-slate-50">
+          <Toast toast={toast} onClose={() => setToast(null)} />
+          <div className="md:hidden bg-white border-b px-4 py-3.5 flex justify-between items-center sticky top-0 z-40">
+            <span className="font-black text-primary">🎓 {db.settings.schoolName}</span>
+            <div className="flex gap-2">
+              <button onClick={() => syncData()} className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100">{syncing ? "..." : "↻"}</button>
+              <button onClick={() => setMenuOpen(!menuOpen)} className="px-2.5 py-1 rounded-lg border font-bold">☰</button>
+            </div>
+          </div>
+          {menuOpen && <div onClick={() => setMenuOpen(false)} className="md:hidden fixed inset-0 bg-black/40 z-40"></div>}
+
+          <aside className={`w-64 bg-white border-r flex flex-col fixed h-full z-50 transition-transform ${menuOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}>
+            <div className="p-5 border-b font-black text-primary text-lg truncate">🎓 {db.settings.schoolName}</div>
+            <div className="p-4 bg-slate-50 border-b"><p className="font-bold text-sm truncate">{user?.name}</p><p className="text-[11px] font-extrabold uppercase text-primary">{user?.role} {user?.grade ? `• ${user.grade}` : ""}</p></div>
+            <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto">
+              {nav.map(([id, label, icon]) => (
+                <button key={id} onClick={() => { setActiveTab(id); setMenuOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl text-xs font-bold ${activeTab === id ? "bg-primary text-white shadow" : "text-slate-600 hover:bg-slate-100"}`}>
+                  <span>{icon}</span><span>{label}</span>
+                </button>
+              ))}
+            </nav>
+            <div className="p-3 border-t space-y-2">
+              <button onClick={() => syncData()} className="w-full py-2.5 rounded-xl bg-slate-100 text-xs font-bold">{syncing ? "Syncing..." : "↻ Sync Sheet"}</button>
+              <button onClick={handleLogout} className="w-full py-2.5 rounded-xl bg-red-50 text-xs font-bold text-red-600">Logout</button>
+            </div>
+          </aside>
+
+          <main className="flex-1 md:ml-64 p-4 md:p-8">
+            {user?.role === "student" && activeTab === "home" && <StudentDashboard />}
+            {user?.role === "student" && activeTab === "bus" && <BusTrackingView />}
+            {user?.role === "student" && ["materials", "videos", "leaves"].includes(activeTab) && <StudentExtra tab={activeTab} />}
+
+            {user?.role === "teacher" && activeTab === "home" && <TeacherGradebook />}
+            {user?.role === "teacher" && activeTab === "attendance" && <TeacherAttendance />}
+            {user?.role === "teacher" && activeTab === "ops" && <TeacherOps />}
+            {user?.role === "teacher" && activeTab === "bus" && <BusTrackingView />}
+
+            {user?.role === "driver" && <DriverConsole />}
+
+            {(user?.role === "admin" || user?.role === "superadmin") && activeTab === "home" && <AdminHome />}
+            {(user?.role === "admin" || user?.role === "superadmin") && activeTab === "logs" && <AdminLogs />}
+            {(user?.role === "admin" || user?.role === "superadmin") && activeTab === "staff" && <AdminStaffAndBuses />}
+            {(user?.role === "admin" || user?.role === "superadmin") && activeTab === "bus" && <BusTrackingView />}
+            {(user?.role === "admin" || user?.role === "superadmin") && activeTab === "settings" && <AdminSettings />}
+          </main>
+        </div>
+      );
+    };
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
 </body>
 </html>

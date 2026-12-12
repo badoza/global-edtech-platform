@@ -28,6 +28,8 @@
     .fade-in { animation: fadeIn 0.25s ease-out; }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
     .leaflet-container { border-radius: 16px; z-index: 10; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
   </style>
 </head>
 <body>
@@ -36,15 +38,12 @@
   <script type="text/babel">
     const { useState, useEffect, useRef } = React;
 
-    // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BELOW
     const API_URL = "https://script.google.com/macros/s/AKfycbwjMnKsiPvX7mXAegGLQP839GdGIX9UMzc-eDq3tXWxEhIPyboJvDWee-Guqo6irbQW/exec";
 
     const EXAMS = ["Unit Test 1", "Unit Test 2", "Unit Test 3", "Half Semester", "Unit Test 4", "Unit Test 5", "Final Semester"];
+    const norm = (v) => String(v || "").trim().toLowerCase();
 
     async function apiCall(action, payload = {}) {
-      if (!API_URL || API_URL.includes("PASTE_YOUR_APPS_SCRIPT")) {
-        throw new Error("Paste your Google Apps Script Web App URL on Line 34 of index.html.");
-      }
       const res = await fetch(API_URL, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -107,7 +106,10 @@
         }
       }, [lat, lng, busNumber, routeName, userLoc]);
 
-      useEffect(() => () => { if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; busPin.current = null; userPin.current = null; } }, []);
+      useEffect(() => () => {
+        if (mapRef.current) { mapRef.current.remove(); mapRef.current = null; busPin.current = null; userPin.current = null; }
+      }, []);
+
       return <div ref={boxRef} className="w-full h-72 md:h-96 border border-slate-200 shadow-inner" />;
     };
 
@@ -142,12 +144,15 @@
               ["Multi-Exam Reports", "Unit Tests 1–5, Half & Final Semester scores with auto parent alerts."],
               ["Attendance + Leaves", "Instant absence alerts; auto-excuses approved student leave dates."],
               ["Live GPS Bus Map", "Driver mobile GPS, live ETA to stop, and student boarding alerts."],
-              ["Gmail OTP & Password", "FitSphere-style dual login synced directly to Google Sheets."]
+              ["Gmail OTP & Password", "Secure dual login synced directly to Google Sheets."]
             ].map(([t, d], i) => (
               <div key={i} className="p-5 rounded-2xl bg-white border border-slate-200 shadow-sm"><h3 className="font-bold text-secondary mb-1">{t}</h3><p className="text-xs text-slate-500">{d}</p></div>
             ))}
           </div>
         </main>
+        <footer className="py-5 text-center text-xs text-slate-400 border-t bg-white">
+          Developed by <a href="https://badoza.store" target="_blank" rel="noreferrer" className="font-bold text-primary hover:underline">BADOZA</a>
+        </footer>
       </div>
     );
 
@@ -238,8 +243,12 @@
           setDb(res.data);
           const saved = localStorage.getItem("schoolbox_user_v10");
           if (saved) {
-            const fresh = res.data.users.find(u => u.email === JSON.parse(saved).email);
-            if (fresh && fresh.status !== "blocked") setUser(fresh);
+            const parsed = JSON.parse(saved);
+            const fresh = res.data.users.find(u => norm(u.email) === norm(parsed.email));
+            if (fresh && fresh.status !== "blocked") {
+              setUser(fresh);
+              localStorage.setItem("schoolbox_user_v10", JSON.stringify(fresh));
+            }
           }
         } catch (err) { if (!silent) showToast("Sync Notice", err.message); }
         finally { if (!silent) setSyncing(false); }
@@ -248,7 +257,7 @@
       useEffect(() => {
         const saved = localStorage.getItem("schoolbox_user_v10");
         if (saved) { setUser(JSON.parse(saved)); setView("dashboard"); }
-        if (!API_URL.includes("PASTE_YOUR_APPS_SCRIPT")) syncData(true);
+        syncData(true);
       }, []);
 
       const handleLoggedIn = async (u) => {
@@ -260,13 +269,13 @@
       // --- LIVE BUS TRACKING VIEW ---
       const BusTrackingView = () => {
         const buses = db.buses || [];
-        const defBus = (user.assignedBus && buses.find(b => b.BusID === user.assignedBus)) ? user.assignedBus : (buses[0]?.BusID || "");
+        const defBus = (user.assignedBus && buses.find(b => String(b.BusID) === String(user.assignedBus))) ? user.assignedBus : (buses[0]?.BusID || "");
         const [selId, setSelId] = useState(defBus);
         const [userLoc, setUserLoc] = useState(null);
         const [eta, setEta] = useState("");
 
         useEffect(() => { const t = setInterval(() => syncData(true), 10000); return () => clearInterval(t); }, []);
-        const bus = buses.find(b => b.BusID === selId) || buses[0];
+        const bus = buses.find(b => String(b.BusID) === String(selId)) || buses[0];
         if (!bus) return <div className="bg-white p-8 rounded-2xl border text-center text-slate-400">No bus routes configured yet.</div>;
 
         const checkEta = () => {
@@ -325,31 +334,44 @@
         );
       };
 
-      // --- DRIVER CONSOLE (MANDATORY GPS + BOARDING ALERTS) ---
+      // --- DRIVER CONSOLE (MANDATORY GPS + 10s THROTTLED BROADCAST + BOARDING ALERTS) ---
       const DriverConsole = () => {
-        const myBus = db.buses.find(b => String(b.DriverEmail).toLowerCase() === user.email || b.BusID === user.assignedBus) || db.buses[0];
-        const routeStudents = db.users.filter(u => u.role === "student" && myBus && u.assignedBus === myBus.BusID);
+        const myBus = db.buses.find(b => norm(b.DriverEmail) === norm(user.email) || String(b.BusID) === String(user.assignedBus)) || db.buses[0];
+        const routeStudents = db.users.filter(u => u.role === "student" && myBus && String(u.assignedBus) === String(myBus.BusID));
         const [tracking, setTracking] = useState(myBus?.ActiveStatus === "LIVE");
         const [gps, setGps] = useState({ lat: myBus?.Lat || 0, lng: myBus?.Lng || 0, speed: 0, acc: 0 });
         const [err, setErr] = useState("");
         const watchRef = useRef(null), wakeRef = useRef(null), lastPush = useRef(0);
 
-        const pushGps = async (st, lat, lng, spd) => { try { await apiCall("updateBusGps", { busId: myBus.BusID, activeStatus: st, lat, lng, speed: spd, driverName: user.name }); } catch (e) {} };
+        const pushGps = async (st, lat, lng, spd) => {
+          try { await apiCall("updateBusGps", { busId: myBus.BusID, activeStatus: st, lat, lng, speed: spd, driverName: user.name }); }
+          catch (e) { console.error(e); }
+        };
 
         const startRoute = async () => {
           setErr("");
           if (!navigator.geolocation) return setErr("GPS unavailable on this device. Location is mandatory.");
           try { if ("wakeLock" in navigator) wakeRef.current = await navigator.wakeLock.request("screen"); } catch (e) {}
+          lastPush.current = 0;
+
           watchRef.current = navigator.geolocation.watchPosition(
             async (pos) => {
-              const la = pos.coords.latitude, ln = pos.coords.longitude, spd = pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : 0;
+              const la = pos.coords.latitude, ln = pos.coords.longitude;
+              const spd = pos.coords.speed ? Math.round(pos.coords.speed * 3.6) : 0;
               setGps({ lat: la, lng: ln, speed: spd, acc: Math.round(pos.coords.accuracy) });
-              if (!tracking || Date.now() - lastPush.current >= 8000) { lastPush.current = Date.now(); setTracking(true); await pushGps("LIVE", la, ln, spd); }
+              setTracking(true);
+              if (Date.now() - lastPush.current >= 10000) {
+                lastPush.current = Date.now();
+                await pushGps("LIVE", la, ln, spd);
+              }
             },
-            () => { setErr("MANDATORY: Enable Phone Location / GPS and allow browser permission to start route."); setTracking(false); },
+            () => {
+              setErr("MANDATORY: Enable Phone Location / GPS and allow browser permission to start route.");
+              setTracking(false);
+            },
             { enableHighAccuracy: true, maximumAge: 4000, timeout: 15000 }
           );
-          showToast("Route Live", "GPS broadcasting active. Keep this screen open until reaching campus.");
+          showToast("Route Live", "GPS broadcasting active every 10 seconds. Keep this screen open until reaching campus.");
         };
 
         const endRoute = async () => {
@@ -387,6 +409,7 @@
                   ? <button onClick={startRoute} className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-600 font-black">▶ START ROUTE & SHARE LIVE GPS</button>
                   : <button onClick={endRoute} className="w-full py-4 rounded-2xl bg-red-500 hover:bg-red-600 font-black">■ END TRIP (REACHED SCHOOL)</button>}
               </div>
+              <p className="text-[11px] text-slate-400 text-center mt-3">Mandatory: Keep GPS active from route start until arrival at campus.</p>
             </div>
 
             <div className="bg-white p-5 rounded-2xl border shadow-sm space-y-3">
@@ -409,13 +432,13 @@
       // --- STUDENT PORTAL ---
       const StudentDashboard = () => {
         const [exam, setExam] = useState(EXAMS[0]);
-        const mRow = db.marks.find(m => m.StudentEmail === user.email && m.Exam === exam);
-        const myTT = db.timetable.filter(t => t.Class === user.grade);
-        const myNotices = db.notices.filter(n => (n.TargetClass === "All" || n.TargetClass === user.grade) && (!n.TargetUser || n.TargetUser === user.email));
+        const mRow = db.marks.find(m => norm(m.StudentEmail) === norm(user.email) && m.Exam === exam);
+        const myTT = db.timetable.filter(t => String(t.Class).trim() === String(user.grade).trim());
+        const myNotices = db.notices.filter(n => (n.TargetClass === "All" || String(n.TargetClass).trim() === String(user.grade).trim()) && (!n.TargetUser || norm(n.TargetUser) === norm(user.email)));
 
         return (
           <div className="space-y-6 fade-in">
-            {myNotices.filter(n => n.TargetUser === user.email).map(a => (
+            {myNotices.filter(n => norm(n.TargetUser) === norm(user.email)).map(a => (
               <div key={a.ID} className="p-4 rounded-2xl bg-red-50 border-l-4 border-red-500"><p className="text-xs font-black text-red-700 uppercase">Direct Principal Alert</p><p className="text-sm font-bold text-red-900 mt-1">{a.Content}</p></div>
             ))}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
@@ -473,15 +496,22 @@
       const StudentExtra = ({ tab }) => {
         const [date, setDate] = useState(""), [reason, setReason] = useState("");
         if (tab === "materials") {
-          const items = db.materials.filter(m => m.Class === user.grade);
+          const items = db.materials.filter(m => String(m.Class).trim() === String(user.grade).trim());
           return <div className="bg-white p-6 rounded-2xl border shadow-sm space-y-4 fade-in"><h3 className="font-bold">Study Materials ({user.grade})</h3>{items.length === 0 ? <p className="text-xs text-slate-400">No materials uploaded yet.</p> : <div className="grid grid-cols-1 md:grid-cols-3 gap-4">{items.map(m => <a key={m.ID} href={m.URL} target="_blank" rel="noreferrer" className="p-4 rounded-xl bg-slate-50 border hover:border-primary flex justify-between items-center"><div><p className="font-bold text-sm">{m.Title}</p><p className="text-xs text-slate-500">{m.Subject} • {m.FileType}</p></div><span className="text-xs font-bold text-primary">Open ↗</span></a>)}</div>}</div>;
         }
         if (tab === "videos") {
-          const vids = db.videos.filter(v => v.Class === user.grade);
+          const vids = db.videos.filter(v => String(v.Class).trim() === String(user.grade).trim());
           return <div className="space-y-4 fade-in"><h3 className="font-bold">Class Lectures ({user.grade})</h3>{vids.length === 0 ? <div className="bg-white p-8 rounded-2xl border text-center text-xs text-slate-400">No videos yet.</div> : <div className="grid grid-cols-1 md:grid-cols-3 gap-5">{vids.map(v => <div key={v.ID} className="bg-white rounded-2xl border overflow-hidden shadow-sm"><div className="aspect-video bg-black"><iframe src={v.URL} className="w-full h-full" frameBorder="0" allowFullScreen></iframe></div><div className="p-4"><span className="text-[10px] font-bold uppercase text-primary">{v.Subject}</span><h4 className="font-bold text-sm">{v.Title}</h4><p className="text-xs text-slate-500">By {v.Teacher}</p></div></div>)}</div>}</div>;
         }
-        const myLeaves = db.leaves.filter(l => l.StudentEmail === user.email);
-        const submitLeave = async (e) => { e.preventDefault(); await apiCall("applyLeave", { studentEmail: user.email, studentName: user.name, grade: user.grade, date, reason }); setDate(""); setReason(""); await syncData(true); showToast("Leave Submitted", "Sent to Class Teacher."); };
+        const myLeaves = db.leaves.filter(l => norm(l.StudentEmail) === norm(user.email));
+        const submitLeave = async (e) => {
+          e.preventDefault();
+          try {
+            await apiCall("applyLeave", { studentEmail: user.email, studentName: user.name, grade: user.grade, date, reason });
+            setDate(""); setReason(""); await syncData(true);
+            showToast("Leave Submitted", "Sent to Class Teacher.");
+          } catch (err) { showToast("Error", err.message); }
+        };
         return (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 fade-in">
             <form onSubmit={submitLeave} className="bg-white p-6 rounded-2xl border shadow-sm space-y-4 h-fit">
@@ -492,6 +522,7 @@
             </form>
             <div className="lg:col-span-2 bg-white p-6 rounded-2xl border shadow-sm space-y-3">
               <h3 className="font-bold">Leave History</h3>
+              {myLeaves.length === 0 && <p className="text-xs text-slate-400">No leave requests yet.</p>}
               {myLeaves.map(l => <div key={l.ID} className="p-4 rounded-xl bg-slate-50 border flex justify-between gap-3"><div><span className="font-bold text-sm">{String(l.Date).slice(0, 10)}</span><span className="ml-2 text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-primary">{l.Status}</span><p className="text-xs text-slate-600 mt-1">{l.Reason}</p></div>{l.TeacherNote && <div className="bg-white p-2 rounded border text-xs"><b>Note:</b> {l.TeacherNote}</div>}</div>)}
             </div>
           </div>
@@ -500,27 +531,35 @@
 
       // --- TEACHER PORTAL ---
       const TeacherGradebook = () => {
-        const students = db.users.filter(u => u.role === "student" && u.grade === user.grade);
+        const students = db.users.filter(u => u.role === "student" && String(u.grade).trim() === String(user.grade).trim());
         const [exam, setExam] = useState(EXAMS[0]), [ed, setEd] = useState(null), [mForm, setMForm] = useState({}), [nForm, setNForm] = useState("");
         const [qSt, setQSt] = useState(null), [qTxt, setQTxt] = useState(""), [addSt, setAddSt] = useState(false);
         const [stF, setStF] = useState({ name: "", email: "", password: "student123", parentName: "", parentPhone: "", parentEmail: "", assignedBus: db.buses[0]?.BusID || "" });
 
         const startEdit = (st) => {
-          const row = db.marks.find(m => m.StudentEmail === st.email && m.Exam === exam);
+          const row = db.marks.find(m => norm(m.StudentEmail) === norm(st.email) && m.Exam === exam);
           setEd(st.email); setMForm(row?.MarksObj && Object.keys(row.MarksObj).length ? { ...row.MarksObj } : { Math: 0, Science: 0, English: 0 }); setNForm(row?.TeacherNote || "");
         };
         const saveMarks = async (em) => {
-          const res = await apiCall("saveMarks", { studentEmail: em, exam, marksObj: mForm, teacherNote: nForm, updatedBy: user.name });
-          setEd(null); await syncData(true); showToast("Marks Saved & Alert Logged", `Overall: ${res.percentage}% • ${res.status}`, res.waLink);
+          try {
+            const res = await apiCall("saveMarks", { studentEmail: em, exam, marksObj: mForm, teacherNote: nForm, updatedBy: user.name });
+            setEd(null); await syncData(true); showToast("Marks Saved & Alert Logged", `Overall: ${res.percentage}% • ${res.status}`, res.waLink);
+          } catch (err) { showToast("Error", err.message); }
         };
         const sendNote = async (e) => {
           e.preventDefault();
-          const res = await apiCall("addStudentNote", { studentEmail: qSt.email, note: qTxt, category: "Teacher Remark", updatedBy: user.name });
-          setQSt(null); setQTxt(""); await syncData(true); showToast("Note Logged & Sent", res.status, res.waLink);
+          try {
+            const res = await apiCall("addStudentNote", { studentEmail: qSt.email, note: qTxt, category: "Teacher Remark", updatedBy: user.name });
+            setQSt(null); setQTxt(""); await syncData(true); showToast("Note Logged & Sent", res.status, res.waLink);
+          } catch (err) { showToast("Error", err.message); }
         };
         const regStudent = async (e) => {
-          e.preventDefault(); await apiCall("addUser", { ...stF, role: "student", grade: user.grade });
-          setAddSt(false); await syncData(true); showToast("Student Registered", "Saved to Google Sheet.");
+          e.preventDefault();
+          try {
+            await apiCall("addUser", { ...stF, role: "student", grade: user.grade });
+            setAddSt(false); setStF({ name: "", email: "", password: "student123", parentName: "", parentPhone: "", parentEmail: "", assignedBus: db.buses[0]?.BusID || "" });
+            await syncData(true); showToast("Student Registered", "Saved to Google Sheet.");
+          } catch (err) { showToast("Error", err.message); }
         };
 
         return (
@@ -558,8 +597,9 @@
               <table className="w-full text-left text-xs min-w-[740px]">
                 <thead className="bg-slate-50 border-b text-slate-500"><tr><th className="p-4">Student</th><th className="p-4">{exam} Marks & Remark</th><th className="p-4">%</th><th className="p-4 text-right">Actions</th></tr></thead>
                 <tbody>
+                  {students.length === 0 && <tr><td colSpan="4" className="p-6 text-center text-slate-400">No students enrolled in {user.grade} yet.</td></tr>}
                   {students.map(st => {
-                    const row = db.marks.find(m => m.StudentEmail === st.email && m.Exam === exam);
+                    const row = db.marks.find(m => norm(m.StudentEmail) === norm(st.email) && m.Exam === exam);
                     const isEd = ed === st.email;
                     return (
                       <tr key={st.email} className="border-b last:border-0">
@@ -590,16 +630,18 @@
       };
 
       const TeacherAttendance = () => {
-        const students = db.users.filter(u => u.role === "student" && u.grade === user.grade);
-        const periods = db.timetable.filter(t => t.Class === user.grade);
+        const students = db.users.filter(u => u.role === "student" && String(u.grade).trim() === String(user.grade).trim());
+        const periods = db.timetable.filter(t => String(t.Class).trim() === String(user.grade).trim());
         const [pId, setPId] = useState(periods[0]?.ID || ""), [pMap, setPMap] = useState({}), [alerts, setAlerts] = useState([]);
         const today = new Date().toISOString().slice(0, 10);
         useEffect(() => { const m = {}; students.forEach(s => m[s.email] = true); setPMap(m); }, [db.users.length, pId]);
 
         const submit = async () => {
           const p = periods.find(x => x.ID === pId) || { Time: "Morning", Subject: "General" };
-          const res = await apiCall("submitAttendance", { grade: user.grade, period: p.Time, subject: p.Subject, markedBy: user.name, records: students.map(s => ({ email: s.email, name: s.name, present: !!pMap[s.email] })) });
-          setAlerts(res.alerts || []); await syncData(true); showToast("Attendance Synced", `${res.alertsCount} absence alert(s) logged & emailed.`);
+          try {
+            const res = await apiCall("submitAttendance", { grade: user.grade, period: p.Time, subject: p.Subject, markedBy: user.name, records: students.map(s => ({ email: s.email, name: s.name, present: !!pMap[s.email] })) });
+            setAlerts(res.alerts || []); await syncData(true); showToast("Attendance Synced", `${res.alertsCount} absence alert(s) logged & emailed.`);
+          } catch (err) { showToast("Error", err.message); }
         };
 
         return (
@@ -609,7 +651,7 @@
               <select value={pId} onChange={e => setPId(e.target.value)} className="px-3 py-2 rounded-xl border text-xs font-bold text-primary">{periods.length === 0 && <option value="">General Roll Call</option>}{periods.map(p => <option key={p.ID} value={p.ID}>{p.Time} — {p.Subject}</option>)}</select>
             </div>
             {students.map(s => {
-              const onLeave = db.leaves.some(l => l.StudentEmail === s.email && String(l.Date).slice(0, 10) === today && l.Status === "Approved");
+              const onLeave = db.leaves.some(l => norm(l.StudentEmail) === norm(s.email) && String(l.Date).slice(0, 10) === today && l.Status === "Approved");
               const isP = !!pMap[s.email];
               return (
                 <div key={s.email} className={`p-3.5 rounded-xl border flex justify-between items-center ${onLeave ? "bg-amber-50 border-amber-200" : isP ? "bg-white" : "bg-red-50 border-red-200"}`}>
@@ -631,13 +673,19 @@
         const [mt, setMt] = useState({ title: "", subject: "", targetClass: user.grade, fileType: "PDF", url: "" });
         const [ln, setLn] = useState({});
 
-        const go = async (act, pl, msg) => { await apiCall(act, pl); await syncData(true); showToast("Saved", msg); };
+        const go = async (act, pl, msg) => {
+          try { await apiCall(act, pl); await syncData(true); showToast("Saved", msg); }
+          catch (err) { showToast("Error", err.message); }
+        };
+
+        const classLeaves = db.leaves.filter(l => String(l.Class).trim() === String(user.grade).trim());
         return (
           <div className="space-y-6 fade-in">
             {user.isClassTeacher && flagOn("enableLeaves") && (
               <div className="bg-white p-5 rounded-2xl border shadow-sm space-y-3">
                 <h3 className="font-bold">Leave Approvals ({user.grade})</h3>
-                {db.leaves.filter(l => l.Class === user.grade).map(l => (
+                {classLeaves.length === 0 && <p className="text-xs text-slate-400">No leave requests.</p>}
+                {classLeaves.map(l => (
                   <div key={l.ID} className="p-3.5 rounded-xl bg-slate-50 border flex flex-col md:flex-row justify-between gap-3">
                     <div><p className="font-bold text-sm">{l.StudentName} ({String(l.Date).slice(0, 10)}) — <span className="text-primary">{l.Status}</span></p><p className="text-xs text-slate-600">{l.Reason}</p></div>
                     <div className="flex flex-wrap gap-2">
@@ -695,7 +743,7 @@
                     <button type="submit" className="col-span-2 bg-primary text-white py-2 rounded-xl text-xs font-bold">Add Period</button>
                   </form>
                   <div className="space-y-1.5 max-h-36 overflow-y-auto pt-1">
-                    {db.timetable.filter(t => t.Class === user.grade).map(t => (
+                    {db.timetable.filter(t => String(t.Class).trim() === String(user.grade).trim()).map(t => (
                       <div key={t.ID} className="flex justify-between text-xs bg-slate-50 px-3 py-2 rounded-lg"><span><b>{t.Time}</b> • {t.Subject}</span><button onClick={() => go("deleteRow", { sheetName: "Timetable", id: t.ID }, "Removed")} className="text-red-500 font-bold">Delete</button></div>
                     ))}
                   </div>
@@ -712,8 +760,8 @@
         const liveBuses = db.buses.filter(b => b.ActiveStatus === "LIVE").length;
         const avgAtt = students.length ? Math.round(students.reduce((a, b) => a + b.attendance, 0) / students.length) : 100;
         const [fClass, setFClass] = useState(db.classes[0] || "10th Standard"), [fSt, setFSt] = useState("");
-        const classSt = students.filter(s => s.grade === fClass);
-        const st = students.find(s => s.email === fSt) || classSt[0];
+        const classSt = students.filter(s => String(s.grade).trim() === String(fClass).trim());
+        const st = students.find(s => norm(s.email) === norm(fSt)) || classSt[0];
 
         return (
           <div className="space-y-6 fade-in">
@@ -740,7 +788,7 @@
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     {EXAMS.map(ex => {
-                      const r = db.marks.find(m => m.StudentEmail === st.email && m.Exam === ex);
+                      const r = db.marks.find(m => norm(m.StudentEmail) === norm(st.email) && m.Exam === ex);
                       return <div key={ex} className={`p-3.5 rounded-xl border text-xs ${r ? "bg-white" : "bg-slate-50 border-dashed opacity-60"}`}><div className="flex justify-between font-bold mb-1"><span className="text-primary">{ex}</span><span>{r ? `${r.Percentage}%` : "Pending"}</span></div><p className="text-slate-600">{r?.SubjectSummary || "No marks"}</p>{r?.TeacherNote && <p className="text-amber-700 mt-1 italic">"{r.TeacherNote}"</p>}</div>;
                     })}
                   </div>
@@ -764,6 +812,7 @@
               <table className="w-full text-left text-xs min-w-[820px]">
                 <thead className="bg-slate-50 border-b text-slate-500"><tr><th className="p-3.5">Time</th><th className="p-3.5">Category</th><th className="p-3.5">Recipient</th><th className="p-3.5">Message</th><th className="p-3.5">Status</th><th className="p-3.5 text-right">WhatsApp</th></tr></thead>
                 <tbody>
+                  {db.logs.length === 0 && <tr><td colSpan="6" className="p-6 text-center text-slate-400">No communication logs yet.</td></tr>}
                   {db.logs.map(l => {
                     const wa = makeWaLink(l.RecipientPhone, l.Message);
                     return <tr key={l.ID} className="border-b last:border-0"><td className="p-3.5 whitespace-nowrap text-slate-500">{l.Timestamp}</td><td className="p-3.5"><span className="px-2 py-0.5 rounded bg-indigo-50 text-primary font-bold">{l.Category}</span></td><td className="p-3.5 font-semibold">{l.RecipientName}<div className="text-[10px] text-slate-400">{l.RecipientPhone}</div></td><td className="p-3.5 max-w-xs truncate" title={l.Message}>{l.Message}</td><td className="p-3.5 font-bold text-emerald-700">{l.Status}</td><td className="p-3.5 text-right">{wa && <a href={wa} target="_blank" rel="noreferrer" className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold">Send</a>}</td></tr>;
@@ -779,9 +828,24 @@
         const [uF, setUF] = useState({ name: "", email: "", password: "staff123", role: "teacher", grade: db.classes[0] || "10th Standard", isClassTeacher: false, parentName: "", parentPhone: "", parentEmail: "", assignedBus: "" });
         const [bF, setBF] = useState({ busNumber: "", routeName: "", stops: "", driverEmail: "", driverName: "", driverPhone: "" });
 
-        const addU = async (e) => { e.preventDefault(); await apiCall("addUser", uF); setUF({ ...uF, name: "", email: "" }); await syncData(true); showToast("Account Created", "Added to Users sheet."); };
-        const addB = async (e) => { e.preventDefault(); await apiCall("addBusRoute", bF); setBF({ busNumber: "", routeName: "", stops: "", driverEmail: "", driverName: "", driverPhone: "" }); await syncData(true); showToast("Route Added", "Added to Bus_Routes sheet."); };
-        const toggleBlk = async (email) => { await apiCall("toggleUserStatus", { email }); await syncData(true); };
+        const addU = async (e) => {
+          e.preventDefault();
+          try { await apiCall("addUser", uF); setUF({ ...uF, name: "", email: "" }); await syncData(true); showToast("Account Created", "Added to Users sheet."); }
+          catch (err) { showToast("Error", err.message); }
+        };
+        const addB = async (e) => {
+          e.preventDefault();
+          try { await apiCall("addBusRoute", bF); setBF({ busNumber: "", routeName: "", stops: "", driverEmail: "", driverName: "", driverPhone: "" }); await syncData(true); showToast("Route Added", "Added to Bus_Routes sheet."); }
+          catch (err) { showToast("Error", err.message); }
+        };
+        const toggleBlk = async (email) => {
+          try { await apiCall("toggleUserStatus", { email }); await syncData(true); showToast("Status Changed", `Updated access for ${email}`); }
+          catch (err) { showToast("Error", err.message); }
+        };
+        const delBus = async (id) => {
+          try { await apiCall("deleteRow", { sheetName: "Bus_Routes", id }); await syncData(true); showToast("Removed", `Deleted bus route ${id}`); }
+          catch (err) { showToast("Error", err.message); }
+        };
 
         return (
           <div className="space-y-6 fade-in">
@@ -823,6 +887,14 @@
                   <input required type="email" placeholder="Driver Email" value={bF.driverEmail} onChange={e => setBF({ ...bF, driverEmail: e.target.value })} className="px-3 py-2 rounded-lg border text-xs" />
                 </div>
                 <button type="submit" className="w-full bg-secondary text-white py-2.5 rounded-xl text-xs font-bold">Add Bus Route</button>
+                <div className="space-y-1.5 pt-2 max-h-32 overflow-y-auto">
+                  {db.buses.map(b => (
+                    <div key={b.BusID} className="flex justify-between items-center text-xs bg-slate-50 px-3 py-2 rounded-lg">
+                      <span><b>{b.BusNumber}</b> ({b.BusID}) • {b.RouteName}</span>
+                      <button type="button" onClick={() => delBus(b.BusID)} className="text-red-500 font-bold">Delete</button>
+                    </div>
+                  ))}
+                </div>
               </form>
             </div>
 
@@ -857,11 +929,19 @@
         const toggleMod = async (k) => {
           if (!isSuper) return showToast("Provider Lock", "Only the BADOZA Super Admin account can toggle SaaS subscription modules.");
           const next = flagOn(k) ? "false" : "true";
-          await apiCall("updateSettings", { updates: { [k]: next } }); await syncData(true);
-          showToast("Module Updated", `${k} → ${next.toUpperCase()}`);
+          try { await apiCall("updateSettings", { updates: { [k]: next } }); await syncData(true); showToast("Module Updated", `${k} → ${next.toUpperCase()}`); }
+          catch (err) { showToast("Error", err.message); }
         };
-        const saveCfg = async (e) => { e.preventDefault(); await apiCall("updateSettings", { updates: f }); await syncData(true); showToast("Saved", "School & WhatsApp settings updated."); };
-        const sendDm = async (e) => { e.preventDefault(); await apiCall("addNotice", { title: "Urgent Alert", content: dmT, type: "Urgent", targetClass: "All", targetUser: dmU }); setDmU(""); setDmT(""); await syncData(true); showToast("Sent", "Pinned to user dashboard."); };
+        const saveCfg = async (e) => {
+          e.preventDefault();
+          try { await apiCall("updateSettings", { updates: f }); await syncData(true); showToast("Saved", "School & WhatsApp settings updated."); }
+          catch (err) { showToast("Error", err.message); }
+        };
+        const sendDm = async (e) => {
+          e.preventDefault();
+          try { await apiCall("addNotice", { title: "Urgent Alert", content: dmT, type: "Urgent", targetClass: "All", targetUser: dmU }); setDmU(""); setDmT(""); await syncData(true); showToast("Sent", "Pinned to user dashboard."); }
+          catch (err) { showToast("Error", err.message); }
+        };
 
         const mods = [
           ["enableBusTracking", "Live GPS Bus Tracking & Boarding", "SaaS Add-On: Enables live bus map, driver GPS, and boarding alerts."],

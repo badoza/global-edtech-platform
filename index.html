@@ -38,20 +38,43 @@
   <script type="text/babel">
     const { useState, useEffect, useRef } = React;
 
+    // VERIFY THIS MATCHES YOUR LATEST APPS SCRIPT WEB APP URL (/exec)
     const API_URL = "https://script.google.com/macros/s/AKfycbwjMnKsiPvX7mXAegGLQP839GdGIX9UMzc-eDq3tXWxEhIPyboJvDWee-Guqo6irbQW/exec";
 
     const EXAMS = ["Unit Test 1", "Unit Test 2", "Unit Test 3", "Half Semester", "Unit Test 4", "Unit Test 5", "Final Semester"];
     const norm = (v) => String(v || "").trim().toLowerCase();
+    const localToday = () => new Date().toLocaleDateString("en-CA");
 
     async function apiCall(action, payload = {}) {
-      const res = await fetch(API_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ action, ...payload })
-      });
-      const json = await res.json();
+      let res;
+      try {
+        res = await fetch(API_URL, {
+          method: "POST",
+          redirect: "follow",
+          credentials: "omit",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action, ...payload })
+        });
+      } catch (netErr) {
+        throw new Error(
+          "Failed to fetch: Google Apps Script blocked the request. In Apps Script click Deploy -> Manage deployments -> Edit -> Version: New version -> Who has access: Anyone -> Deploy."
+        );
+      }
+      const rawText = await res.text();
+      let json;
+      try {
+        json = JSON.parse(rawText);
+      } catch (parseErr) {
+        throw new Error("Apps Script returned an HTML page instead of JSON. Confirm 'Who has access' is set to 'Anyone' and redeploy a New version.");
+      }
       if (!json.ok) throw new Error(json.error || "Request failed");
       return json;
+    }
+
+    async function testBackendHealth() {
+      const res = await fetch(API_URL, { method: "GET", redirect: "follow", credentials: "omit" });
+      const text = await res.text();
+      return JSON.parse(text);
     }
 
     function getYoutubeEmbed(url) {
@@ -165,21 +188,38 @@
       const [loading, setLoading] = useState(false);
       const [error, setError] = useState("");
       const [info, setInfo] = useState("");
+      const [diag, setDiag] = useState(null);
 
       const loginPwd = async (e) => {
         e.preventDefault(); setLoading(true); setError("");
-        try { onLoggedIn((await apiCall("loginPassword", { email, password })).user); }
+        try { onLoggedIn((await apiCall("loginPassword", { email: email.trim(), password })).user); }
         catch (err) { setError(err.message); } finally { setLoading(false); }
       };
       const reqOtp = async (e) => {
         e.preventDefault(); setLoading(true); setError(""); setInfo("");
-        try { setInfo((await apiCall("requestOtp", { email })).message); setOtpSent(true); }
+        try { setInfo((await apiCall("requestOtp", { email: email.trim() })).message); setOtpSent(true); }
         catch (err) { setError(err.message); } finally { setLoading(false); }
       };
       const verOtp = async (e) => {
         e.preventDefault(); setLoading(true); setError("");
-        try { onLoggedIn((await apiCall("verifyOtp", { email, otp })).user); }
+        try { onLoggedIn((await apiCall("verifyOtp", { email: email.trim(), otp: otp.trim() })).user); }
         catch (err) { setError(err.message); } finally { setLoading(false); }
+      };
+
+      const runDiag = async () => {
+        setDiag({ ok: null, text: "Testing Google Apps Script endpoint..." });
+        try {
+          const res = await testBackendHealth();
+          if (res.ok && res.setupComplete) {
+            setDiag({ ok: true, text: `Connected to "${res.sheetName}" (${res.usersCount} users ready).` });
+          } else if (res.ok) {
+            setDiag({ ok: false, text: `Connected to "${res.sheetName}", but Users tab is empty. Run setupDatabase() in Apps Script.` });
+          } else {
+            setDiag({ ok: false, text: `Backend error: ${res.error}` });
+          }
+        } catch (err) {
+          setDiag({ ok: false, text: "Blocked (Failed to fetch). In Apps Script: Deploy -> Manage deployments -> Edit -> New version -> Who has access: Anyone -> Deploy." });
+        }
       };
 
       return (
@@ -195,12 +235,12 @@
               <button onClick={() => { setMode("otp"); setError(""); }} className={`py-2.5 rounded-lg ${mode === "otp" ? "bg-white text-primary shadow-sm" : "text-slate-500"}`}>Gmail OTP Login</button>
             </div>
 
-            {error && <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs font-semibold">{error}</div>}
+            {error && <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-600 text-xs font-semibold leading-relaxed">{error}</div>}
             {info && <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">{info}</div>}
 
             {mode === "password" ? (
               <form onSubmit={loginPwd} className="space-y-4">
-                <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="Registered Email" className="w-full px-4 py-3 rounded-xl border text-sm outline-none focus:border-primary" />
+                <input type="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="Registered Email (e.g. admin@school.com)" className="w-full px-4 py-3 rounded-xl border text-sm outline-none focus:border-primary" />
                 <input type="password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="Password" className="w-full px-4 py-3 rounded-xl border text-sm outline-none focus:border-primary" />
                 <button type="submit" disabled={loading} className="w-full bg-primary text-white py-3.5 rounded-xl font-bold text-sm hover:bg-indigo-700 disabled:opacity-50">{loading ? "Signing in..." : "Sign In"}</button>
               </form>
@@ -216,6 +256,17 @@
                 <button type="button" onClick={() => setOtpSent(false)} className="w-full text-xs text-slate-500 font-semibold">Change Email / Resend</button>
               </form>
             )}
+
+            <div className="mt-6 pt-4 border-t border-slate-100">
+              <button type="button" onClick={runDiag} className="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                Test Backend Connection
+              </button>
+              {diag && (
+                <div className={`mt-2.5 p-2.5 rounded-xl text-[11px] font-semibold leading-relaxed ${diag.ok === true ? "bg-emerald-50 text-emerald-700 border border-emerald-200" : diag.ok === false ? "bg-amber-50 text-amber-800 border border-amber-200" : "bg-slate-50 text-slate-600"}`}>
+                  {diag.text}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       );
@@ -633,7 +684,7 @@
         const students = db.users.filter(u => u.role === "student" && String(u.grade).trim() === String(user.grade).trim());
         const periods = db.timetable.filter(t => String(t.Class).trim() === String(user.grade).trim());
         const [pId, setPId] = useState(periods[0]?.ID || ""), [pMap, setPMap] = useState({}), [alerts, setAlerts] = useState([]);
-        const today = new Date().toISOString().slice(0, 10);
+        const today = localToday();
         useEffect(() => { const m = {}; students.forEach(s => m[s.email] = true); setPMap(m); }, [db.users.length, pId]);
 
         const submit = async () => {
